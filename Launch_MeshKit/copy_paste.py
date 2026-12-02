@@ -5,11 +5,10 @@ from . import utility_panel
 ###########################################################################
 # Main classes
 
-class MeshKit_Copy(bpy.types.Operator):
-	bl_idname = 'object.meshkit_copy'
+class MESHKIT_OT_copy(bpy.types.Operator):
+	bl_idname = 'meshkit.copy'
 	bl_label = 'Cut/Copy Geometry'
 	bl_description = "Cuts or copies selected geometry from the active object"
-	bl_space_type = "VIEW_3D"
 	bl_options = {'REGISTER', 'UNDO'}
 	
 	copy: bpy.props.BoolProperty()
@@ -102,16 +101,15 @@ class MeshKit_Copy(bpy.types.Operator):
 				for spline_i, s in enumerate(active_object.data.splines):
 					for point_i, p in enumerate(s.points):
 						p.select = original_selection[spline_i][point_i]
-					original_selection.append(temp_array)
 		
 		# Get the newly created object and data block reference
 		# This seems potentially brittle; assumes separated object always shows up as last selected object
 		temp_object = context.selected_objects[len(context.selected_objects)-1]
-		temp_object.name = 'MeshKitClipboard-TEMP'
+		temp_object.name = 'meshkit_clipboard_temp'
 		data_block = temp_object.data
 		
 		# Target clipboard name
-		clipboard_name = 'MeshKitClipboard-' + active_object.type
+		clipboard_name = 'meshkit_clipboard_' + active_object.type.lower()
 		
 		# Remove previous persistent clipboard data if it exists
 		if temp_object.type == 'MESH' and bpy.data.meshes.get(clipboard_name):
@@ -142,11 +140,10 @@ class MeshKit_Copy(bpy.types.Operator):
 #		print('element(s) copied')
 		return {'FINISHED'}
 
-class MeshKit_Paste(bpy.types.Operator):
-	bl_idname = 'object.meshkit_paste'
+class MESHKIT_OT_paste(bpy.types.Operator):
+	bl_idname = 'meshkit.paste'
 	bl_label = 'Paste Geometry'
 	bl_description = "Pastes geometry to the active object"
-	bl_space_type = "VIEW_3D"
 	bl_options = {'REGISTER', 'UNDO'}
 	
 	@classmethod
@@ -156,8 +153,8 @@ class MeshKit_Paste(bpy.types.Operator):
 			and context.active_object.type in {'MESH', 'CURVE', 'SURFACE'}
 			and context.mode in {'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE'}
 			and (
-				bpy.data.meshes.get('MeshKitClipboard-' + context.active_object.type)
-				or bpy.data.curves.get('MeshKitClipboard-' + context.active_object.type)
+				bpy.data.meshes.get('meshkit_clipboard_' + context.active_object.type.lower())
+				or bpy.data.curves.get('meshkit_clipboard_' + context.active_object.type.lower())
 			)
 		)
 	
@@ -207,7 +204,7 @@ class MeshKit_Paste(bpy.types.Operator):
 			element_count = len(active_object.data.splines)
 		
 		# Source clipboard name (we've already checked that it exists)
-		clipboard_name = 'MeshKitClipboard-' + active_object.type
+		clipboard_name = 'meshkit_clipboard_' + active_object.type.lower()
 		
 		# Create a new object
 		if active_object.type == 'MESH':
@@ -266,25 +263,19 @@ class MeshKit_Paste(bpy.types.Operator):
 # UI rendering class
 
 class MESHKIT_PT_copy_paste_geometry(bpy.types.Panel):
+	"""Cut, copy, and paste geometry"""
 	bl_idname = 'MESHKIT_PT_copy_paste_geometry'
 	bl_label = 'Copy Paste Geometry'
-	bl_description = "Cut, copy, and paste geometry"
 	bl_space_type = 'VIEW_3D'
 	bl_region_type = 'UI'
 	bl_category = "Launch"
 	bl_order = 39
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "copypaste_category"
+	category_preference = "copy_paste_category"
 
 	@classmethod
 	def poll(cls, context):
 		return True
-	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + ' | Error in Mesh Kit Copy Paste panel header')
 			
 	def draw(self, context):
 		try:
@@ -292,22 +283,22 @@ class MESHKIT_PT_copy_paste_geometry(bpy.types.Panel):
 			layout.use_property_decorate = False # No animation
 			
 			row = layout.row(align = True)
-			button_cut = row.operator(MeshKit_Copy.bl_idname, text = 'Cut')
+			button_cut = row.operator(MESHKIT_OT_copy.bl_idname, text = 'Cut')
 			button_cut.copy = False
-			button_copy = row.operator(MeshKit_Copy.bl_idname, text = 'Copy')
+			button_copy = row.operator(MESHKIT_OT_copy.bl_idname, text = 'Copy')
 			button_copy.copy = True
-			button_paste = row.operator(MeshKit_Paste.bl_idname, text = 'Paste')
+			button_paste = row.operator(MESHKIT_OT_paste.bl_idname, text = 'Paste')
 			
 			# Check for existing temporary objects and display the results
 			box = layout.box()
 			clipboardList = []
-			if bpy.data.meshes.get('MeshKitClipboard-MESH'):
+			if bpy.data.meshes.get('meshkit_clipboard_mesh'):
 				clipboardList.append('Mesh')
-			if bpy.data.curves.get('MeshKitClipboard-CURVE'):
+			if bpy.data.curves.get('meshkit_clipboard_curve'):
 				clipboardList.append('Curve')
-			if bpy.data.curves.get('MeshKitClipboard-SURFACE'):
+			if bpy.data.curves.get('meshkit_clipboard_surface'):
 				clipboardList.append('Nurb')
-			if bpy.data.metaballs.get('MeshKitClipboard-META'):
+			if bpy.data.metaballs.get('meshkit_clipboard_meta'):
 				clipboardList.append('Meta')
 			box.label(text = 'Copied: ' + ', '.join(clipboardList))
 		except Exception as exc:
@@ -319,8 +310,8 @@ class MESHKIT_PT_copy_paste_geometry(bpy.types.Panel):
 # Registration
 
 classes = (
-	MeshKit_Copy,
-	MeshKit_Paste,
+	MESHKIT_OT_copy,
+	MESHKIT_OT_paste,
 )
 
 # Registered from the tab category set in the extension preferences
@@ -342,36 +333,36 @@ def register():
 	if kc:
 		# Cut Windows
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MeshKit_Copy.bl_idname, 'X', 'PRESS', ctrl=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'X', 'PRESS', ctrl=True)
 		kmi.properties.copy = False
 		keymaps.append((km, kmi))
 
 		# Cut MacOS
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MeshKit_Copy.bl_idname, 'X', 'PRESS', oskey=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'X', 'PRESS', oskey=True)
 		kmi.properties.copy = False
 		keymaps.append((km, kmi))
 
 		# Copy Windows
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MeshKit_Copy.bl_idname, 'C', 'PRESS', ctrl=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'C', 'PRESS', ctrl=True)
 		kmi.properties.copy = True
 		keymaps.append((km, kmi))
 
 		# Copy MacOS
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MeshKit_Copy.bl_idname, 'C', 'PRESS', oskey=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'C', 'PRESS', oskey=True)
 		kmi.properties.copy = True
 		keymaps.append((km, kmi))
 
 		# Paste Windows
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MeshKit_Paste.bl_idname, 'V', 'PRESS', ctrl=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_paste.bl_idname, 'V', 'PRESS', ctrl=True)
 		keymaps.append((km, kmi))
 
 		# Paste MacOS
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MeshKit_Paste.bl_idname, 'V', 'PRESS', oskey=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_paste.bl_idname, 'V', 'PRESS', oskey=True)
 		keymaps.append((km, kmi))
 
 
@@ -386,8 +377,3 @@ def unregister():
 
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-
-if __name__ == "__main__":
-	register()

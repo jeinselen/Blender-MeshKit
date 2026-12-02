@@ -3,28 +3,36 @@ import bmesh
 from mathutils import Vector
 
 from . import utility_panel
+from .utility_mode import restore_mode
 
 ###########################################################################
 # Main class
 
-class MeshKit_UV_Planar_Projection(bpy.types.Operator):
-	bl_idname = "ops.meshkit_uv_planar_projection"
+class MESHKIT_OT_uv_planar_projection(bpy.types.Operator):
+	bl_idname = "meshkit.uv_planar_projection"
 	bl_label = "Set UV Map"
 	bl_description = "Numerical planar projection of 3D meshes into UV space"
 	bl_options = {'REGISTER', 'UNDO'}
 	
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH' and bool(obj.data.vertices)
+
+	@restore_mode
 	def execute(self, context):
-		if not context.view_layer.objects.active.data.vertices:
+		if not context.active_object or not context.active_object.data.vertices:
 			return {'CANCELLED'}
 		
 		# Set up local variables
-		axis = context.scene.mesh_kit_settings.projection_axis
-		world = True if context.scene.mesh_kit_settings.projection_space == "W" else False
-		rotation = context.scene.mesh_kit_settings.projection_rotation
-		flip = float(context.scene.mesh_kit_settings.projection_flip)
-		align = float(context.scene.mesh_kit_settings.projection_align)
-		centre = context.scene.mesh_kit_settings.projection_centre
-		size = context.scene.mesh_kit_settings.projection_size
+		settings = context.scene.meshkit_settings
+		axis = settings.planar_uv_axis
+		world = True if settings.planar_uv_space == "W" else False
+		rotation = settings.planar_uv_rotation
+		flip = float(settings.planar_uv_flip)
+		align = float(settings.planar_uv_align)
+		centre = settings.planar_uv_centre
+		size = settings.planar_uv_size
 		
 		# Prevent divide by zero errors
 		size[0] = size[0] if size[0] > 0.0 else 1.0
@@ -95,16 +103,24 @@ class MeshKit_UV_Planar_Projection(bpy.types.Operator):
 		# Done
 		return {'FINISHED'}
 
-class MeshKit_UV_Load_Selection(bpy.types.Operator):
-	bl_idname = "ops.meshkit_uv_load_selection"
+class MESHKIT_OT_uv_load_selection(bpy.types.Operator):
+	bl_idname = "meshkit.uv_load_selection"
 	bl_label = "Load Selection Settings"
 	bl_description = "Set the Centre and Size variables to the bounding box of the selected geometry"
 	bl_options = {'REGISTER', 'UNDO'}
 	
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH' and bool(obj.data.vertices)
+
+	@restore_mode
 	def execute(self, context):
-		if not context.view_layer.objects.active.data.vertices:
+		if not context.active_object or not context.active_object.data.vertices:
 			return {'CANCELLED'}
 		
+		settings = context.scene.meshkit_settings
+
 		# Save current mode
 		mode = context.active_object.mode
 		# Switch to edit mode
@@ -128,7 +144,7 @@ class MeshKit_UV_Load_Selection(bpy.types.Operator):
 				max_co.z = max(max_co.z, vert.co.z)
 		
 		# Convert to world space if enabled
-		if context.scene.mesh_kit_settings.projection_space == "W":
+		if settings.planar_uv_space == "W":
 			min_co = mat @ min_co
 			max_co = mat @ max_co
 		
@@ -145,8 +161,8 @@ class MeshKit_UV_Load_Selection(bpy.types.Operator):
 			max_co.z = 1.0
 		
 		# Set local variables
-		context.scene.mesh_kit_settings.projection_centre = centr
-		context.scene.mesh_kit_settings.projection_size = max_co
+		settings.planar_uv_centre = centr
+		settings.planar_uv_size = max_co
 		
 		# Reset object mode to original
 		bpy.ops.object.mode_set(mode=mode)
@@ -165,37 +181,28 @@ class MESHKIT_PT_planar_uv(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 36
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "planaruv_category"
+	category_preference = "planar_uv_category"
 
 	@classmethod
 	def poll(cls, context):
 		return True
 	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + " | Error in Mesh Kit Planar UV panel header")
-	
 	def draw(self, context):
 		try:
+			settings = context.scene.meshkit_settings
 			layout = self.layout
 			layout.use_property_split = True
 			layout.use_property_decorate = False # No animation
-			layout.prop(context.scene.mesh_kit_settings, 'projection_axis', expand=True)
+			layout.prop(settings, 'planar_uv_axis', expand=True)
 			
 			col = layout.column()
-			col.prop(context.scene.mesh_kit_settings, 'projection_centre')
+			col.prop(settings, 'planar_uv_centre')
 			col = layout.column()
-			col.prop(context.scene.mesh_kit_settings, 'projection_size')
+			col.prop(settings, 'planar_uv_size')
 			
-			layout.prop(context.scene.mesh_kit_settings, 'projection_space', expand=True)
+			layout.prop(settings, 'planar_uv_space', expand=True)
 			
-			button = layout.row()
-			if not (context.view_layer.objects.active and context.view_layer.objects.active.type == "MESH"):
-				button.active = False
-				button.enabled = False
-			button.operator(MeshKit_UV_Planar_Projection.bl_idname, icon="GROUP_UVS")
+			layout.row().operator(MESHKIT_OT_uv_planar_projection.bl_idname, icon="GROUP_UVS")
 		except Exception as exc:
 			print(str(exc) + " | Error in Mesh Kit Planar UV panel")
 
@@ -206,33 +213,24 @@ class MESHKIT_PT_planar_uv_advanced(bpy.types.Panel):
 	bl_region_type = "UI"
 	bl_parent_id = "MESHKIT_PT_planar_uv"
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "planaruv_category"
+	category_preference = "planar_uv_category"
 
 	@classmethod
 	def poll(cls, context):
 		return True
 	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + " | Error in Mesh Kit Planar UV Advanced panel header")
-	
 	def draw(self, context):
 		try:
+			settings = context.scene.meshkit_settings
 			layout = self.layout
 			layout.use_property_split = True
 			layout.use_property_decorate = False # No animation
 			
-			button = layout.row()
-			if not (context.view_layer.objects.active and context.view_layer.objects.active.type == "MESH"):
-				button.active = False
-				button.enabled = False
-			button.operator(MeshKit_UV_Load_Selection.bl_idname, icon="SHADING_BBOX")
+			layout.row().operator(MESHKIT_OT_uv_load_selection.bl_idname, icon="SHADING_BBOX")
 			
-			layout.prop(context.scene.mesh_kit_settings, 'projection_rotation', expand=True)
-			layout.prop(context.scene.mesh_kit_settings, 'projection_flip', expand=True)
-			layout.prop(context.scene.mesh_kit_settings, 'projection_align', expand=True)
+			layout.prop(settings, 'planar_uv_rotation', expand=True)
+			layout.prop(settings, 'planar_uv_flip', expand=True)
+			layout.prop(settings, 'planar_uv_align', expand=True)
 		except Exception as exc:
 			print(str(exc) + " | Error in Mesh Kit Planar UV Advanced panel")
 
@@ -242,8 +240,8 @@ class MESHKIT_PT_planar_uv_advanced(bpy.types.Panel):
 # Registration
 
 classes = (
-	MeshKit_UV_Planar_Projection,
-	MeshKit_UV_Load_Selection,
+	MESHKIT_OT_uv_planar_projection,
+	MESHKIT_OT_uv_load_selection,
 )
 
 # Registered from the tab category set in the extension preferences, parent panel first
@@ -267,8 +265,3 @@ def unregister():
 	utility_panel.unregister_panels(panels)
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-
-if __name__ == "__main__":
-	register()

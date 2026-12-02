@@ -9,6 +9,7 @@ import math
 import time
 
 from . import utility_panel
+from .utility_mode import restore_mode
 
 # Frequently used constant: sine of 60° (used for hexagonal/triangular spacing)
 SIN60 = 0.8660254037844386467637231707529361834714026269051903140279034897
@@ -16,11 +17,10 @@ SIN60 = 0.8660254037844386467637231707529361834714026269051903140279034897
 ###########################################################################
 # Helper functions
 
-def subdivide_count(initial, add, mult=4):
-	# Total point count estimate for a subdivided array using the current division_levels and division_percentage settings
-	settings = bpy.context.scene.mesh_kit_settings
-	levels = settings.division_levels
-	percentage = settings.division_percentage
+def subdivide_count(settings, initial, add, mult=4):
+	# Total point count estimate for a subdivided array using the current point_array_division_levels and point_array_division_percentage settings
+	levels = settings.point_array_division_levels
+	percentage = settings.point_array_division_percentage
 	point_start = initial
 	point_count = initial
 	i = 0
@@ -51,25 +51,32 @@ def estimate_qr(text, error):
 ###########################################################################
 # Main classes
 
-class MeshKit_Point_Grid(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_grid"
+class MESHKIT_OT_create_point_grid(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_grid"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a grid of points using the selected options, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 	
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
-		grid_x = bpy.context.scene.mesh_kit_settings.grid_count[0] # X distribution radius
-		grid_y = bpy.context.scene.mesh_kit_settings.grid_count[1] # Y distribution radius
-		grid_z = bpy.context.scene.mesh_kit_settings.grid_count[2] # Z distribution radius
-		scale_random = bpy.context.scene.mesh_kit_settings.scale_random
-		scale_max = bpy.context.scene.mesh_kit_settings.scale_maximum # maximum radius of the generated point
-		scale_min = bpy.context.scene.mesh_kit_settings.scale_minimum # minimum radius of the generated point
+		settings = context.scene.meshkit_settings
+		grid_x = settings.point_array_grid_count[0] # X distribution radius
+		grid_y = settings.point_array_grid_count[1] # Y distribution radius
+		grid_z = settings.point_array_grid_count[2] # Z distribution radius
+		scale_random = settings.point_array_scale_random
+		scale_max = settings.point_array_scale_maximum # maximum radius of the generated point
+		scale_min = settings.point_array_scale_minimum # minimum radius of the generated point
 		space = scale_max*2.0 # Spacing of the grid elements
-		rotation_rand = bpy.context.scene.mesh_kit_settings.rotation_random
-		ground = bpy.context.scene.mesh_kit_settings.grid_ground
+		rotation_rand = settings.point_array_rotation_random
+		ground = settings.point_array_grid_ground
 		
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 		
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -130,7 +137,7 @@ class MeshKit_Point_Grid(bpy.types.Operator):
 					i += 1
 		
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -143,9 +150,9 @@ class MeshKit_Point_Grid(bpy.types.Operator):
 		# Store the grid settings to custom mesh properties
 		if obj.type == 'MESH':
 			mesh = obj.data
-			mesh['MeshKit_Point_Grid_x'] = grid_x
-			mesh['MeshKit_Point_Grid_y'] = grid_y
-			mesh['MeshKit_Point_Grid_z'] = grid_z
+			mesh['meshkit_point_grid_x'] = grid_x
+			mesh['meshkit_point_grid_y'] = grid_y
+			mesh['meshkit_point_grid_z'] = grid_z
 		
 		# Reset to original mode
 		if object_mode is not None:
@@ -155,23 +162,30 @@ class MeshKit_Point_Grid(bpy.types.Operator):
 
 
 
-class MeshKit_Point_Golden(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_golden"
+class MESHKIT_OT_create_point_golden(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_golden"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a flat array of points using the golden angle, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 	
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
-		count = bpy.context.scene.mesh_kit_settings.golden_count # X distribution radius
-		scale_random = bpy.context.scene.mesh_kit_settings.scale_random
-		scale_max = bpy.context.scene.mesh_kit_settings.scale_maximum # maximum radius of the generated point
-		scale_min = bpy.context.scene.mesh_kit_settings.scale_minimum # minimum radius of the generated point
+		settings = context.scene.meshkit_settings
+		count = settings.point_array_golden_count # X distribution radius
+		scale_random = settings.point_array_scale_random
+		scale_max = settings.point_array_scale_maximum # maximum radius of the generated point
+		scale_min = settings.point_array_scale_minimum # minimum radius of the generated point
 		space = scale_max # Spacing of the grid elements
-		rotation_rand = bpy.context.scene.mesh_kit_settings.rotation_random
-		fill = bpy.context.scene.mesh_kit_settings.golden_fill
+		rotation_rand = settings.point_array_rotation_random
+		fill = settings.point_array_golden_fill
 		
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 		
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -205,12 +219,12 @@ class MeshKit_Point_Golden(bpy.types.Operator):
 			theta = i * 2.3999632297286533222315555066336138531249990110581150429351127507 # many thanks to WolframAlpha for the numerical accuracy
 			r = space * math.sqrt(i)
 			v = bm.verts.new((math.cos(theta) * r, math.sin(theta) * r, 0.0))
-			v[pf] = i / count if bpy.context.scene.mesh_kit_settings.golden_fill else (0.0 if i == 1 else (i - 1.0) / (count - 1.0))
+			v[pf] = i / count if settings.point_array_golden_fill else (0.0 if i == 1 else (i - 1.0) / (count - 1.0))
 			v[ps] = scale_max if not scale_random else uniform(scale_min, scale_max)
 			v[pr] = Vector([0.0, 0.0, 0.0]) if not rotation_rand else Vector([uniform(-math.pi, math.pi), uniform(-math.pi, math.pi), uniform(-math.pi, math.pi)])
 		
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -228,31 +242,38 @@ class MeshKit_Point_Golden(bpy.types.Operator):
 
 
 
-class MeshKit_Point_Pack(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_pack"
+class MESHKIT_OT_create_point_pack(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_pack"
 	bl_label = "Replace Mesh"
 	bl_description = "Create points using the selected options, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 	
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
-		elements = bpy.context.scene.mesh_kit_settings.max_elements # target number of points
-		failures = bpy.context.scene.mesh_kit_settings.max_failures # maximum number of consecutive failures
-		attempts = bpy.context.scene.mesh_kit_settings.max_attempts # maximum number of iterations to try and meet the target number of points
-		shapeX = bpy.context.scene.mesh_kit_settings.area_size[0] * 0.5 # X distribution radius
-		shapeY = bpy.context.scene.mesh_kit_settings.area_size[1] * 0.5 # Y distribution radius
-		shapeZ = bpy.context.scene.mesh_kit_settings.area_size[2] * 0.5 # Z distribution radius
-		circular = True if bpy.context.scene.mesh_kit_settings.area_shape == "CYLINDER" else False # enable circular masking
-		spherical = True if bpy.context.scene.mesh_kit_settings.area_shape == "SPHERE" else False # enable spherical masking
-		hull = True if bpy.context.scene.mesh_kit_settings.area_shape == "HULL" else False # enable spherical hull masking
-		trim = bpy.context.scene.mesh_kit_settings.area_truncate * 2.0 - 1.0 # trim hull extent
-		within = True if bpy.context.scene.mesh_kit_settings.area_alignment == "RADIUS" else False # enable radius compensation to force all elements to fit within the shape boundary
-		scale_random = bpy.context.scene.mesh_kit_settings.scale_random
-		scale_max = bpy.context.scene.mesh_kit_settings.scale_maximum # maximum radius of the generated point
-		scale_min = scale_max if not scale_random else bpy.context.scene.mesh_kit_settings.scale_minimum # minimum radius of the generated point
-		rotation_rand = bpy.context.scene.mesh_kit_settings.rotation_random
+		settings = context.scene.meshkit_settings
+		elements = settings.point_array_max_elements # target number of points
+		failures = settings.point_array_max_failures # maximum number of consecutive failures
+		attempts = settings.point_array_max_attempts # maximum number of iterations to try and meet the target number of points
+		shapeX = settings.point_array_area_size[0] * 0.5 # X distribution radius
+		shapeY = settings.point_array_area_size[1] * 0.5 # Y distribution radius
+		shapeZ = settings.point_array_area_size[2] * 0.5 # Z distribution radius
+		circular = True if settings.point_array_area_shape == "CYLINDER" else False # enable circular masking
+		spherical = True if settings.point_array_area_shape == "SPHERE" else False # enable spherical masking
+		hull = True if settings.point_array_area_shape == "HULL" else False # enable spherical hull masking
+		trim = settings.point_array_area_truncate * 2.0 - 1.0 # trim hull extent
+		within = True if settings.point_array_area_alignment == "RADIUS" else False # enable radius compensation to force all elements to fit within the shape boundary
+		scale_random = settings.point_array_scale_random
+		scale_max = settings.point_array_scale_maximum # maximum radius of the generated point
+		scale_min = scale_max if not scale_random else settings.point_array_scale_minimum # minimum radius of the generated point
+		rotation_rand = settings.point_array_rotation_random
 		
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 		
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -366,13 +387,13 @@ class MeshKit_Point_Pack(bpy.types.Operator):
 			v[pd] = positionRelative.length
 		
 		# Update the feedback strings
-		context.scene.mesh_kit_settings.feedback_elements = str(len(points))
-		context.scene.mesh_kit_settings.feedback_failures = str(failmax)
-		context.scene.mesh_kit_settings.feedback_attempts = str(iteration)
-		context.scene.mesh_kit_settings.feedback_time = str(round(time.time() - float(timer), 2))
+		settings.point_array_feedback_elements = str(len(points))
+		settings.point_array_feedback_failures = str(failmax)
+		settings.point_array_feedback_attempts = str(iteration)
+		settings.point_array_feedback_time = str(round(time.time() - float(timer), 2))
 		
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -390,24 +411,31 @@ class MeshKit_Point_Pack(bpy.types.Operator):
 
 
 
-class MeshKit_Point_Rectangle(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_rectangle"
+class MESHKIT_OT_create_point_rectangle(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_rectangle"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a rectangular array of subdividing square points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
+		settings = context.scene.meshkit_settings
 		# Properties settings
-		grid_x = bpy.context.scene.mesh_kit_settings.array_count[0]
-		grid_y = bpy.context.scene.mesh_kit_settings.array_count[1]
-		radius = bpy.context.scene.mesh_kit_settings.scale_maximum
-		rotation_rand = bpy.context.scene.mesh_kit_settings.rotation_random
+		grid_x = settings.point_array_count[0]
+		grid_y = settings.point_array_count[1]
+		radius = settings.point_array_scale_maximum
+		rotation_rand = settings.point_array_rotation_random
 		# Recursion settings
-		recursion = bpy.context.scene.mesh_kit_settings.division_levels
-		percentage = bpy.context.scene.mesh_kit_settings.division_percentage
+		recursion = settings.point_array_division_levels
+		percentage = settings.point_array_division_percentage
 
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -467,7 +495,7 @@ class MeshKit_Point_Rectangle(bpy.types.Operator):
 				v[pr] = Vector([0.0, 0.0, 0.0])
 
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -485,27 +513,34 @@ class MeshKit_Point_Rectangle(bpy.types.Operator):
 
 
 
-class MeshKit_Point_Triangle(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_triangle"
+class MESHKIT_OT_create_point_triangle(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_triangle"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a triangular array of subdividing triangular points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
+		settings = context.scene.meshkit_settings
 		# Properties settings
-		count = bpy.context.scene.mesh_kit_settings.array_count[0]
-		radius = bpy.context.scene.mesh_kit_settings.scale_maximum
-		rotation_rand = bpy.context.scene.mesh_kit_settings.rotation_random
+		count = settings.point_array_count[0]
+		radius = settings.point_array_scale_maximum
+		rotation_rand = settings.point_array_rotation_random
 		offset = count * radius
 		# Recursion settings
-		recursion = bpy.context.scene.mesh_kit_settings.division_levels
-		percentage = bpy.context.scene.mesh_kit_settings.division_percentage
+		recursion = settings.point_array_division_levels
+		percentage = settings.point_array_division_percentage
 		# Positional variables
 		x = radius * SIN60 # sine 60°
 		y = radius * 0.5 # cosine 60°
 
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -582,7 +617,7 @@ class MeshKit_Point_Triangle(bpy.types.Operator):
 				v[pr] = Vector([0.0, 0.0, p[4]])
 
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -600,26 +635,33 @@ class MeshKit_Point_Triangle(bpy.types.Operator):
 
 
 
-class MeshKit_Point_TriHex(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_trihex"
+class MESHKIT_OT_create_point_trihex(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_trihex"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a hexagonal array of subdividing triangular points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
+		settings = context.scene.meshkit_settings
 		# Properties settings
-		count = bpy.context.scene.mesh_kit_settings.array_count[0]
-		radius = bpy.context.scene.mesh_kit_settings.scale_maximum
-		rotation_rand = bpy.context.scene.mesh_kit_settings.rotation_random
+		count = settings.point_array_count[0]
+		radius = settings.point_array_scale_maximum
+		rotation_rand = settings.point_array_rotation_random
 		# Recursion settings
-		recursion = bpy.context.scene.mesh_kit_settings.division_levels
-		percentage = bpy.context.scene.mesh_kit_settings.division_percentage
+		recursion = settings.point_array_division_levels
+		percentage = settings.point_array_division_percentage
 		# Positional variables
 		x = radius * SIN60 # sine 60°
 		y = radius * 0.5 # cosine 60°
 
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -707,7 +749,7 @@ class MeshKit_Point_TriHex(bpy.types.Operator):
 				v[pr] = Vector([0.0, 0.0, p[4]])
 
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -725,27 +767,34 @@ class MeshKit_Point_TriHex(bpy.types.Operator):
 
 
 
-class MeshKit_Point_Hexagon(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_hexagon"
+class MESHKIT_OT_create_point_hexagon(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_hexagon"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a hexagonal array of subdividing hexagonal points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
+		settings = context.scene.meshkit_settings
 		# Properties settings
-		count = bpy.context.scene.mesh_kit_settings.array_count[0]
-		radius = bpy.context.scene.mesh_kit_settings.scale_maximum
-		rotation_rand = bpy.context.scene.mesh_kit_settings.rotation_random
+		count = settings.point_array_count[0]
+		radius = settings.point_array_scale_maximum
+		rotation_rand = settings.point_array_rotation_random
 		space = radius * 2.0 * SIN60 # compensate the spacing for a "furthest-point" radius (which is how hexagons are generated using Cylinders in Blender) not a "flat side" radius (which is a larger object)
 		# Recursion settings
-		recursion = bpy.context.scene.mesh_kit_settings.division_levels
-		percentage = bpy.context.scene.mesh_kit_settings.division_percentage
+		recursion = settings.point_array_division_levels
+		percentage = settings.point_array_division_percentage
 		# Positional variables
 		x = space * 0.5 # cosine 60°
 		y = space * SIN60 # sine 60°
 
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -828,7 +877,7 @@ class MeshKit_Point_Hexagon(bpy.types.Operator):
 				v[pr] = Vector([0.0, 0.0, 0.0])
 
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -846,29 +895,36 @@ class MeshKit_Point_Hexagon(bpy.types.Operator):
 
 
 
-class MeshKit_Point_Walk(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_walk"
+class MESHKIT_OT_create_point_walk(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_walk"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a random walk string of points using poisson disc sampling, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
+		settings = context.scene.meshkit_settings
 		# Recursion settings
-		elements = bpy.context.scene.mesh_kit_settings.max_elements # target number of points
-		failures = bpy.context.scene.mesh_kit_settings.max_failures # maximum number of consecutive failures
-		attempts = bpy.context.scene.mesh_kit_settings.max_attempts # maximum number of iterations to try and meet the target number of points
+		elements = settings.point_array_max_elements # target number of points
+		failures = settings.point_array_max_failures # maximum number of consecutive failures
+		attempts = settings.point_array_max_attempts # maximum number of iterations to try and meet the target number of points
 		# Properties settings
-		dimensions = True if bpy.context.scene.mesh_kit_settings.walk_dimensions == "3D" else False
-		directionality = bpy.context.scene.mesh_kit_settings.walk_directionality
-		direction_vector = bpy.context.scene.mesh_kit_settings.walk_vector
-		rotation = bpy.context.scene.mesh_kit_settings.walk_rotation
-		scale_random = bpy.context.scene.mesh_kit_settings.scale_random
-		rMaximum = bpy.context.scene.mesh_kit_settings.scale_maximum # maximum radius of the generated point
-		rMinimum = bpy.context.scene.mesh_kit_settings.scale_minimum if scale_random else rMaximum # minimum radius of the generated point
-		rDecay = bpy.context.scene.mesh_kit_settings.walk_decay
+		dimensions = True if settings.point_array_walk_dimensions == "3D" else False
+		directionality = settings.point_array_walk_directionality
+		direction_vector = settings.point_array_walk_vector
+		rotation = settings.point_array_walk_rotation
+		scale_random = settings.point_array_scale_random
+		rMaximum = settings.point_array_scale_maximum # maximum radius of the generated point
+		rMinimum = settings.point_array_scale_minimum if scale_random else rMaximum # minimum radius of the generated point
+		rDecay = settings.point_array_walk_decay
 
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -993,13 +1049,13 @@ class MeshKit_Point_Walk(bpy.types.Operator):
 				v[pr] = Vector([uniform(-math.pi, math.pi), uniform(-math.pi, math.pi), uniform(-math.pi, math.pi)])
 
 		# Update the feedback strings
-		context.scene.mesh_kit_settings.feedback_elements = str(len(points))
-		context.scene.mesh_kit_settings.feedback_failures = str(failmax)
-		context.scene.mesh_kit_settings.feedback_attempts = str(iteration)
-		context.scene.mesh_kit_settings.feedback_time = str(round(time.time() - float(timer), 2))
+		settings.point_array_feedback_elements = str(len(points))
+		settings.point_array_feedback_failures = str(failmax)
+		settings.point_array_feedback_attempts = str(iteration)
+		settings.point_array_feedback_time = str(round(time.time() - float(timer), 2))
 
 		# Connect vertices
-		if bpy.context.scene.mesh_kit_settings.polyline:
+		if settings.point_array_polyline:
 			bm.verts.ensure_lookup_table()
 			for i in range(len(bm.verts)-1):
 				bm.edges.new([bm.verts[i], bm.verts[i+1]])
@@ -1017,20 +1073,26 @@ class MeshKit_Point_Walk(bpy.types.Operator):
 
 
 
-class MeshKit_Point_QR(bpy.types.Operator):
-	bl_idname = "ops.meshkit_create_point_qr"
+class MESHKIT_OT_create_point_qr(bpy.types.Operator):
+	bl_idname = "meshkit.create_point_qr"
 	bl_label = "Replace Mesh"
 	bl_description = "Encode a string as a QR code, generating a point per dark module with edges between adjacent modules, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
 
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
+
+	@restore_mode
 	def execute(self, context):
-		settings = bpy.context.scene.mesh_kit_settings
-		text = settings.qr_string
-		error = settings.qr_error
-		invert = settings.qr_invert == 'BACKGROUND'
-		polygons = settings.qr_output == 'POLYGONS'
-		single = settings.qr_corners == 'POINT'
-		radius = settings.scale_maximum
+		settings = context.scene.meshkit_settings
+		text = settings.point_array_qr_string
+		error = settings.point_array_qr_error
+		invert = settings.point_array_qr_invert == 'BACKGROUND'
+		polygons = settings.point_array_qr_output == 'POLYGONS'
+		single = settings.point_array_qr_corners == 'POINT'
+		radius = settings.point_array_scale_maximum
 		space = radius * 2.0 # Module spacing (each module fills the space edge-to-edge)
 
 		# QR encoding is provided by the bundled "segno" wheel (see blender_manifest.toml)
@@ -1045,7 +1107,7 @@ class MeshKit_Point_QR(bpy.types.Operator):
 			return {'CANCELLED'}
 
 		# Get the selected object
-		obj = bpy.context.object
+		obj = context.active_object
 
 		# Stop processing if no valid mesh is found
 		if obj is None or obj.type != 'MESH':
@@ -1242,9 +1304,9 @@ class MeshKit_Point_QR(bpy.types.Operator):
 
 		# Store the QR settings to custom mesh properties
 		mesh = obj.data
-		mesh['MeshKit_QR_string'] = text
-		mesh['MeshKit_QR_error'] = error
-		mesh['MeshKit_QR_size'] = size
+		mesh['meshkit_qr_string'] = text
+		mesh['meshkit_qr_error'] = error
+		mesh['meshkit_qr_size'] = size
 
 		# Reset to original mode
 		if object_mode is not None:
@@ -1265,25 +1327,23 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 	bl_options = {'DEFAULT_CLOSED'}
 	bl_label = "Point Array"
 	bl_idname = "MESHKIT_PT_point_array"
-	category_preference = "pointarray_category"
+	category_preference = "point_array_category"
 
 	@classmethod
 	def poll(cls, context):
 		return True
 	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + " | Error in Mesh Kit Point Array panel header")
-	
 	def draw(self, context):
 		try:
+			settings = context.scene.meshkit_settings
+			active_obj = context.view_layer.objects.active
+			is_mesh = active_obj is not None and active_obj.type == "MESH"
+
 			layout = self.layout
 			layout.use_property_split = True
 			layout.use_property_decorate = False # No animation
 			
-			layout.prop(context.scene.mesh_kit_settings, 'array_type')
+			layout.prop(settings, 'point_array_type')
 			
 			# Messaging variables
 			target_name = ''
@@ -1291,48 +1351,48 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 			ui_message = ''
 			
 			# Cubic Grid UI
-			if bpy.context.scene.mesh_kit_settings.array_type == "GRID":
+			if settings.point_array_type == "GRID":
 				col=layout.column()
-				col.prop(context.scene.mesh_kit_settings, 'grid_count')
-				if bpy.context.scene.mesh_kit_settings.scale_random:
+				col.prop(settings, 'point_array_grid_count')
+				if settings.point_array_scale_random:
 					row = layout.row()
-					row.prop(context.scene.mesh_kit_settings, 'scale_minimum')
-					row.prop(context.scene.mesh_kit_settings, 'scale_maximum')
+					row.prop(settings, 'point_array_scale_minimum')
+					row.prop(settings, 'point_array_scale_maximum')
 				else:
-					layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'scale_random')
-				layout.prop(context.scene.mesh_kit_settings, 'rotation_random')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
-				layout.prop(context.scene.mesh_kit_settings, 'grid_ground')
+					layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_scale_random')
+				layout.prop(settings, 'point_array_rotation_random')
+				layout.prop(settings, 'point_array_polyline')
+				layout.prop(settings, 'point_array_grid_ground')
 				
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					ui_message = 'Generate ' + str(bpy.context.scene.mesh_kit_settings.grid_count[0] * bpy.context.scene.mesh_kit_settings.grid_count[1] * bpy.context.scene.mesh_kit_settings.grid_count[2]) + ' points'
+					ui_message = 'Generate ' + str(settings.point_array_grid_count[0] * settings.point_array_grid_count[1] * settings.point_array_grid_count[2]) + ' points'
 				else:
 					ui_button = ''
 					ui_message = 'no mesh selected'
 
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_Grid.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_grid.bl_idname, text=ui_button)
 			
 			# Golden Angle UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "GOLDEN":
-				layout.prop(context.scene.mesh_kit_settings, 'golden_count')
-				if bpy.context.scene.mesh_kit_settings.scale_random:
+			elif settings.point_array_type == "GOLDEN":
+				layout.prop(settings, 'point_array_golden_count')
+				if settings.point_array_scale_random:
 					row = layout.row()
-					row.prop(context.scene.mesh_kit_settings, 'scale_minimum')
-					row.prop(context.scene.mesh_kit_settings, 'scale_maximum')
+					row.prop(settings, 'point_array_scale_minimum')
+					row.prop(settings, 'point_array_scale_maximum')
 				else:
-					layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'scale_random')
-				layout.prop(context.scene.mesh_kit_settings, 'rotation_random')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
-				layout.prop(context.scene.mesh_kit_settings, 'golden_fill')
+					layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_scale_random')
+				layout.prop(settings, 'point_array_rotation_random')
+				layout.prop(settings, 'point_array_polyline')
+				layout.prop(settings, 'point_array_golden_fill')
 				
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
 					ui_message = ''
 				else:
@@ -1341,45 +1401,45 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 					
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_Golden.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_golden.bl_idname, text=ui_button)
 			
 			# Poisson Disc UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "PACK":
-				layout.prop(context.scene.mesh_kit_settings, 'area_shape')
+			elif settings.point_array_type == "PACK":
+				layout.prop(settings, 'point_array_area_shape')
 				col=layout.column()
-				col.prop(context.scene.mesh_kit_settings, 'area_size')
+				col.prop(settings, 'point_array_area_size')
 				
-				if bpy.context.scene.mesh_kit_settings.area_shape == "HULL":
-					layout.prop(context.scene.mesh_kit_settings, 'area_truncate')
+				if settings.point_array_area_shape == "HULL":
+					layout.prop(settings, 'point_array_area_truncate')
 				else:
-					layout.prop(context.scene.mesh_kit_settings, 'area_alignment', expand=True)
+					layout.prop(settings, 'point_array_area_alignment', expand=True)
 				
 				# Point settings
-				if bpy.context.scene.mesh_kit_settings.scale_random:
+				if settings.point_array_scale_random:
 					row = layout.row()
-					row.prop(context.scene.mesh_kit_settings, 'scale_minimum')
-					row.prop(context.scene.mesh_kit_settings, 'scale_maximum')
+					row.prop(settings, 'point_array_scale_minimum')
+					row.prop(settings, 'point_array_scale_maximum')
 				else:
-					layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'scale_random')
-				layout.prop(context.scene.mesh_kit_settings, 'rotation_random')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
+					layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_scale_random')
+				layout.prop(settings, 'point_array_rotation_random')
+				layout.prop(settings, 'point_array_polyline')
 				
 				# Limits
 				layout.label(text='Iteration Limits')
-				layout.prop(context.scene.mesh_kit_settings, 'max_elements')
-				layout.prop(context.scene.mesh_kit_settings, 'max_failures')
-				layout.prop(context.scene.mesh_kit_settings, 'max_attempts')
+				layout.prop(settings, 'point_array_max_elements')
+				layout.prop(settings, 'point_array_max_failures')
+				layout.prop(settings, 'point_array_max_attempts')
 				
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					if len(context.scene.mesh_kit_settings.feedback_time) > 0:
+					if len(settings.point_array_feedback_time) > 0:
 						ui_message = [
-							'Points created: ' + str(context.scene.mesh_kit_settings.feedback_elements),
-							'Consecutive fails: ' + str(context.scene.mesh_kit_settings.feedback_failures),
-							'Total attempts: ' + str(context.scene.mesh_kit_settings.feedback_attempts),
-							'Processing Time: ' + str(context.scene.mesh_kit_settings.feedback_time)
+							'Points created: ' + str(settings.point_array_feedback_elements),
+							'Consecutive fails: ' + str(settings.point_array_feedback_failures),
+							'Total attempts: ' + str(settings.point_array_feedback_attempts),
+							'Processing Time: ' + str(settings.point_array_feedback_time)
 						]
 					else:
 						ui_message = ''
@@ -1389,136 +1449,136 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 				
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_Pack.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_pack.bl_idname, text=ui_button)
 
 
 
 			# Rectangular Array UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "REC":
+			elif settings.point_array_type == "REC":
 				col=layout.column()
-				col.prop(context.scene.mesh_kit_settings, 'array_count')
-				layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'rotation_random')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
-				layout.prop(context.scene.mesh_kit_settings, 'division_levels')
-				layout.prop(context.scene.mesh_kit_settings, 'division_percentage')
+				col.prop(settings, 'point_array_count')
+				layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_rotation_random')
+				layout.prop(settings, 'point_array_polyline')
+				layout.prop(settings, 'point_array_division_levels')
+				layout.prop(settings, 'point_array_division_percentage')
 
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					point_start = bpy.context.scene.mesh_kit_settings.array_count[0] * bpy.context.scene.mesh_kit_settings.array_count[1]
-					ui_message = 'Generate ' + str(subdivide_count(point_start, 3)) + ' points'
+					point_start = settings.point_array_count[0] * settings.point_array_count[1]
+					ui_message = 'Generate ' + str(subdivide_count(settings, point_start, 3)) + ' points'
 				else:
 					ui_button = ''
 					ui_message = 'no mesh selected'
 
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_Rectangle.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_rectangle.bl_idname, text=ui_button)
 
 			# Triangular Array UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "TRI":
-				layout.prop(context.scene.mesh_kit_settings, 'array_count', index=0, text="Count")
-				layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'rotation_random')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
-				layout.prop(context.scene.mesh_kit_settings, 'division_levels')
-				layout.prop(context.scene.mesh_kit_settings, 'division_percentage')
+			elif settings.point_array_type == "TRI":
+				layout.prop(settings, 'point_array_count', index=0, text="Count")
+				layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_rotation_random')
+				layout.prop(settings, 'point_array_polyline')
+				layout.prop(settings, 'point_array_division_levels')
+				layout.prop(settings, 'point_array_division_percentage')
 
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					point_start = bpy.context.scene.mesh_kit_settings.array_count[0] ** 2
-					ui_message = 'Generate ' + str(subdivide_count(point_start, 3)) + ' points'
+					point_start = settings.point_array_count[0] ** 2
+					ui_message = 'Generate ' + str(subdivide_count(settings, point_start, 3)) + ' points'
 				else:
 					ui_button = ''
 					ui_message = 'no mesh selected'
 
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_Triangle.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_triangle.bl_idname, text=ui_button)
 
 			# Tri-Hex Array UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "TRIHEX":
-				layout.prop(context.scene.mesh_kit_settings, 'array_count', index=0, text="Count")
-				layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'rotation_random')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
-				layout.prop(context.scene.mesh_kit_settings, 'division_levels')
-				layout.prop(context.scene.mesh_kit_settings, 'division_percentage')
+			elif settings.point_array_type == "TRIHEX":
+				layout.prop(settings, 'point_array_count', index=0, text="Count")
+				layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_rotation_random')
+				layout.prop(settings, 'point_array_polyline')
+				layout.prop(settings, 'point_array_division_levels')
+				layout.prop(settings, 'point_array_division_percentage')
 
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					point_start = 6 * (bpy.context.scene.mesh_kit_settings.array_count[0] ** 2)
-					ui_message = 'Generate ' + str(subdivide_count(point_start, 3)) + ' points'
+					point_start = 6 * (settings.point_array_count[0] ** 2)
+					ui_message = 'Generate ' + str(subdivide_count(settings, point_start, 3)) + ' points'
 				else:
 					ui_button = ''
 					ui_message = 'no mesh selected'
 
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_TriHex.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_trihex.bl_idname, text=ui_button)
 
 			# Hexagonal Array UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "HEX":
-				layout.prop(context.scene.mesh_kit_settings, 'array_count', index=0, text="Count")
-				layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'rotation_random')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
-				layout.prop(context.scene.mesh_kit_settings, 'division_levels')
-				layout.prop(context.scene.mesh_kit_settings, 'division_percentage')
+			elif settings.point_array_type == "HEX":
+				layout.prop(settings, 'point_array_count', index=0, text="Count")
+				layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_rotation_random')
+				layout.prop(settings, 'point_array_polyline')
+				layout.prop(settings, 'point_array_division_levels')
+				layout.prop(settings, 'point_array_division_percentage')
 
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					hex_count = bpy.context.scene.mesh_kit_settings.array_count[0]
+					hex_count = settings.point_array_count[0]
 					point_start = 3 * (hex_count ** 2) - 3 * hex_count + 1
 					# Hexagons divide into 3 (not 4) elements per division, adding 2 per divided point
-					ui_message = 'Generate ' + str(subdivide_count(point_start, 2, 3)) + ' points'
+					ui_message = 'Generate ' + str(subdivide_count(settings, point_start, 2, 3)) + ' points'
 				else:
 					ui_button = ''
 					ui_message = 'no mesh selected'
 
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_Hexagon.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_hexagon.bl_idname, text=ui_button)
 
 			# Random Walk UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "WALK":
-				layout.prop(context.scene.mesh_kit_settings, 'walk_dimensions', expand=True)
-				layout.prop(context.scene.mesh_kit_settings, 'walk_directionality')
-				if bpy.context.scene.mesh_kit_settings.walk_directionality > 0.0:
+			elif settings.point_array_type == "WALK":
+				layout.prop(settings, 'point_array_walk_dimensions', expand=True)
+				layout.prop(settings, 'point_array_walk_directionality')
+				if settings.point_array_walk_directionality > 0.0:
 					col=layout.column()
-					col.prop(context.scene.mesh_kit_settings, 'walk_vector')
+					col.prop(settings, 'point_array_walk_vector')
 
 				# Point settings
-				if bpy.context.scene.mesh_kit_settings.scale_random:
+				if settings.point_array_scale_random:
 					row = layout.row()
-					row.prop(context.scene.mesh_kit_settings, 'scale_minimum')
-					row.prop(context.scene.mesh_kit_settings, 'scale_maximum')
+					row.prop(settings, 'point_array_scale_minimum')
+					row.prop(settings, 'point_array_scale_maximum')
 				else:
-					layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
-				layout.prop(context.scene.mesh_kit_settings, 'scale_random')
-				layout.prop(context.scene.mesh_kit_settings, 'walk_decay')
-				layout.prop(context.scene.mesh_kit_settings, 'walk_rotation')
-				layout.prop(context.scene.mesh_kit_settings, 'polyline')
+					layout.prop(settings, 'point_array_scale_maximum')
+				layout.prop(settings, 'point_array_scale_random')
+				layout.prop(settings, 'point_array_walk_decay')
+				layout.prop(settings, 'point_array_walk_rotation')
+				layout.prop(settings, 'point_array_polyline')
 
 				# Limits
 				layout.label(text='Iteration Limits')
-				layout.prop(context.scene.mesh_kit_settings, 'max_elements')
-				layout.prop(context.scene.mesh_kit_settings, 'max_failures')
-				layout.prop(context.scene.mesh_kit_settings, 'max_attempts')
+				layout.prop(settings, 'point_array_max_elements')
+				layout.prop(settings, 'point_array_max_failures')
+				layout.prop(settings, 'point_array_max_attempts')
 
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					if len(context.scene.mesh_kit_settings.feedback_time) > 0:
+					if len(settings.point_array_feedback_time) > 0:
 						ui_message = [
-							'Points created: ' + str(context.scene.mesh_kit_settings.feedback_elements),
-							'Consecutive fails: ' + str(context.scene.mesh_kit_settings.feedback_failures),
-							'Total attempts: ' + str(context.scene.mesh_kit_settings.feedback_attempts),
-							'Processing Time: ' + str(context.scene.mesh_kit_settings.feedback_time)
+							'Points created: ' + str(settings.point_array_feedback_elements),
+							'Consecutive fails: ' + str(settings.point_array_feedback_failures),
+							'Total attempts: ' + str(settings.point_array_feedback_attempts),
+							'Processing Time: ' + str(settings.point_array_feedback_time)
 						]
 					else:
 						ui_message = ''
@@ -1528,25 +1588,25 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_Walk.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_walk.bl_idname, text=ui_button)
 
 			# QR Code UI
-			elif bpy.context.scene.mesh_kit_settings.array_type == "QR":
-				layout.prop(context.scene.mesh_kit_settings, 'qr_string')
-				layout.prop(context.scene.mesh_kit_settings, 'qr_error')
-				layout.prop(context.scene.mesh_kit_settings, 'scale_maximum')
+			elif settings.point_array_type == "QR":
+				layout.prop(settings, 'point_array_qr_string')
+				layout.prop(settings, 'point_array_qr_error')
+				layout.prop(settings, 'point_array_scale_maximum')
 				col = layout.column(align=True)
 				row1 = col.row(align=True)
-				row1.prop(context.scene.mesh_kit_settings, 'qr_invert', expand=True)
+				row1.prop(settings, 'point_array_qr_invert', expand=True)
 				row2 = col.row(align=True)
-				row2.prop(context.scene.mesh_kit_settings, 'qr_output', expand=True)
+				row2.prop(settings, 'point_array_qr_output', expand=True)
 				row3 = col.row(align=True)
-				row3.prop(context.scene.mesh_kit_settings, 'qr_corners', expand=True)
+				row3.prop(settings, 'point_array_qr_corners', expand=True)
 
-				if bpy.context.view_layer.objects.active is not None and bpy.context.view_layer.objects.active.type == "MESH":
-					target_name = bpy.context.view_layer.objects.active.name
+				if is_mesh:
+					target_name = active_obj.name
 					ui_button = 'Replace "' + target_name + '"'
-					estimate = estimate_qr(bpy.context.scene.mesh_kit_settings.qr_string, bpy.context.scene.mesh_kit_settings.qr_error)
+					estimate = estimate_qr(settings.point_array_qr_string, settings.point_array_qr_error)
 					if estimate:
 						ui_message = 'Version ' + str(estimate[0]) + ', ' + str(estimate[1]) + '×' + str(estimate[1]) + ' modules'
 					else:
@@ -1557,7 +1617,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MeshKit_Point_QR.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_create_point_qr.bl_idname, text=ui_button)
 
 			# Display data message
 			if ui_message:
@@ -1578,15 +1638,15 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 # Registration
 
 classes = (
-	MeshKit_Point_Grid,
-	MeshKit_Point_Golden,
-	MeshKit_Point_Pack,
-	MeshKit_Point_Rectangle,
-	MeshKit_Point_Triangle,
-	MeshKit_Point_TriHex,
-	MeshKit_Point_Hexagon,
-	MeshKit_Point_Walk,
-	MeshKit_Point_QR,
+	MESHKIT_OT_create_point_grid,
+	MESHKIT_OT_create_point_golden,
+	MESHKIT_OT_create_point_pack,
+	MESHKIT_OT_create_point_rectangle,
+	MESHKIT_OT_create_point_triangle,
+	MESHKIT_OT_create_point_trihex,
+	MESHKIT_OT_create_point_hexagon,
+	MESHKIT_OT_create_point_walk,
+	MESHKIT_OT_create_point_qr,
 )
 
 # Registered from the tab category set in the extension preferences
@@ -1607,8 +1667,3 @@ def unregister():
 	utility_panel.unregister_panels(panels)
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-
-if __name__ == "__main__":
-	register()

@@ -72,9 +72,9 @@ def build_uv_mesh(obj, context, uv_name, weld_distance):
 ###########################################################################
 # Main class
 
-class OBJECT_OT_uv_mesh(bpy.types.Operator):
+class MESHKIT_OT_uv_mesh(bpy.types.Operator):
 	"""Convert the selected UV map into a new flat mesh object, preserving n-gons"""
-	bl_idname = "object.uv_mesh"
+	bl_idname = "meshkit.uv_mesh"
 	bl_label = "UV to Mesh"
 	bl_description = "Bake the selected UV map of the evaluated mesh (including Geometry Nodes output) into a new static mesh object at the current frame"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -84,7 +84,7 @@ class OBJECT_OT_uv_mesh(bpy.types.Operator):
 		return any(obj.type == 'MESH' for obj in context.selected_objects)
 
 	def execute(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		uv_name = settings.uv_mesh_map
 
 		if not uv_name or uv_name == 'NONE':
@@ -130,9 +130,9 @@ class OBJECT_OT_uv_mesh(bpy.types.Operator):
 ###########################################################################
 # UI rendering class
 
-class MESHKIT_PT_uvToMesh(bpy.types.Panel):
+class MESHKIT_PT_uv_mesh(bpy.types.Panel):
 	bl_label = "UV to Mesh"
-	bl_idname = "MESHKIT_PT_uvToMesh"
+	bl_idname = "MESHKIT_PT_uv_mesh"
 	bl_space_type = "VIEW_3D"
 	bl_region_type = "UI"
 	bl_category = 'Launch'
@@ -145,7 +145,7 @@ class MESHKIT_PT_uvToMesh(bpy.types.Panel):
 		return True
 
 	def draw(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		try:
 			layout = self.layout
 			layout.use_property_decorate = False # No animation
@@ -158,7 +158,7 @@ class MESHKIT_PT_uvToMesh(bpy.types.Panel):
 				row.prop(settings, 'uv_mesh_separator', text="Separator")
 				layout.prop(settings, 'uv_mesh_weld_distance')
 
-				layout.operator(OBJECT_OT_uv_mesh.bl_idname)
+				layout.operator(MESHKIT_OT_uv_mesh.bl_idname)
 
 				mesh_targets = [o for o in context.selected_objects if o.type == 'MESH']
 				box = layout.box()
@@ -173,9 +173,9 @@ class MESHKIT_PT_uvToMesh(bpy.types.Panel):
 ###########################################################################
 # Addon registration functions
 
-classes = (OBJECT_OT_uv_mesh,)
+classes = (MESHKIT_OT_uv_mesh,)
 
-panels = [MESHKIT_PT_uvToMesh]
+panels = [MESHKIT_PT_uv_mesh]
 
 
 def register():
@@ -192,11 +192,3 @@ def unregister():
 	# Unregister classes
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-if __name__ == "__main__":
-	try:
-		unregister()
-	except Exception:
-		pass
-	register()

@@ -522,9 +522,9 @@ def _new_attribute_domain_items(self, context):
 	]
 
 
-class MESH_OT_attribute_add(bpy.types.Operator):
+class MESHKIT_OT_attribute_add(bpy.types.Operator):
 	"""Create a new attribute on the active object's data and select it for editing."""
-	bl_idname = "mesh.attribute_add"
+	bl_idname = "meshkit.attribute_add"
 	bl_label = "New Attribute"
 	bl_options = {"REGISTER", "UNDO"}
 
@@ -579,19 +579,19 @@ class MESH_OT_attribute_add(bpy.types.Operator):
 		new_attr = obj.data.attributes.active
 		if new_attr is not None:
 			try:
-				context.scene.mesh_kit_settings.edit_attribute_name = new_attr.name
+				context.scene.meshkit_settings.edit_attribute_name = new_attr.name
 			except TypeError:
 				# Type not yet whitelisted by the panel's enum filter — silently skip.
 				pass
 		return {"FINISHED"}
 
 
-class MESH_OT_attribute_apply_constant(bpy.types.Operator):
+class MESHKIT_OT_attribute_apply_constant(bpy.types.Operator):
 	"""
 	Apply Input A or Input B as a constant value to the selected elements
 	of the chosen attribute in Edit Mode.
 	"""
-	bl_idname = "mesh.attribute_apply_constant"
+	bl_idname = "meshkit.attribute_apply_constant"
 	bl_label = "Apply Attribute Value"
 	bl_options = {"REGISTER", "UNDO"}
 	
@@ -611,7 +611,7 @@ class MESH_OT_attribute_apply_constant(bpy.types.Operator):
 		return obj is not None and obj.type in {"MESH", "CURVES"}
 
 	def execute(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		err = apply_constant_to_attribute(context, settings, self.which)
 		if err is not None:
 			self.report({"ERROR"}, err)
@@ -619,12 +619,12 @@ class MESH_OT_attribute_apply_constant(bpy.types.Operator):
 		return {"FINISHED"}
 	
 	
-class MESH_OT_attribute_apply_gradient(bpy.types.Operator):
+class MESHKIT_OT_attribute_apply_gradient(bpy.types.Operator):
 	"""
 	Apply a gradient between Input A and Input B to the selected elements
 	of the chosen attribute in Edit Mode.
 	"""
-	bl_idname = "mesh.attribute_apply_gradient"
+	bl_idname = "meshkit.attribute_apply_gradient"
 	bl_label = "Apply Attribute Gradient"
 	bl_options = {"REGISTER", "UNDO"}
 	
@@ -634,7 +634,7 @@ class MESH_OT_attribute_apply_gradient(bpy.types.Operator):
 		return obj is not None and obj.type in {"MESH", "CURVES"}
 
 	def execute(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		err = apply_gradient_to_attribute(context, settings)
 		if err is not None:
 			self.report({"ERROR"}, err)
@@ -642,10 +642,10 @@ class MESH_OT_attribute_apply_gradient(bpy.types.Operator):
 		return {"FINISHED"}
 	
 	
-class MESH_OT_convert_legacy_curve(bpy.types.Operator):
+class MESHKIT_OT_convert_legacy_curve_to_curves(bpy.types.Operator):
 	"""Convert the active legacy Curve (Bézier/NURBS/Poly) into a modern Curves
 	object so its points and curves expose editable attributes."""
-	bl_idname = "mesh.convert_legacy_curve_to_curves"
+	bl_idname = "meshkit.convert_legacy_curve_to_curves"
 	bl_label = "Convert to Curves"
 	bl_options = {"REGISTER", "UNDO"}
 
@@ -664,6 +664,8 @@ class MESH_OT_convert_legacy_curve(bpy.types.Operator):
 			bpy.ops.object.convert(target="CURVES")
 		except RuntimeError as e:
 			self.report({"ERROR"}, f"Could not convert to Curves: {e}")
+			if was_edit:
+				bpy.ops.object.mode_set(mode="EDIT")
 			return {"CANCELLED"}
 		# Return to Edit Mode on the converted object if that's where the user was.
 		if was_edit and context.active_object is not None:
@@ -687,7 +689,7 @@ class MESHKIT_PT_edit_attribute(bpy.types.Panel):
 	bl_category = 'Launch'
 	bl_options = {'DEFAULT_CLOSED'}
 	bl_order = 35
-	category_preference = "editattribute_category"
+	category_preference = "edit_attribute_category"
 
 	@classmethod
 	def poll(cls, context):
@@ -697,7 +699,7 @@ class MESHKIT_PT_edit_attribute(bpy.types.Panel):
 		return obj is not None and obj.type in {"MESH", "CURVES", "CURVE"}
 
 	def draw(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		
 		# UI Layout
 		layout = self.layout
@@ -711,7 +713,7 @@ class MESHKIT_PT_edit_attribute(bpy.types.Panel):
 			col = layout.column(align=True)
 			col.label(text="Legacy curves have no attributes.", icon="INFO")
 			col.label(text="Convert to a Curves object to edit.")
-			layout.operator("mesh.convert_legacy_curve_to_curves", icon="OUTLINER_OB_CURVES")
+			layout.operator(MESHKIT_OT_convert_legacy_curve_to_curves.bl_idname, icon="OUTLINER_OB_CURVES")
 			return
 
 		# Attribute selection + create
@@ -726,7 +728,7 @@ class MESHKIT_PT_edit_attribute(bpy.types.Panel):
 			sub = row.row()
 			sub.enabled = False
 			sub.label(text="No compatible attributes")
-		row.operator("mesh.attribute_add", text="", icon="ADD")
+		row.operator(MESHKIT_OT_attribute_add.bl_idname, text="", icon="ADD")
 
 		if not any_compatible:
 			return
@@ -767,9 +769,9 @@ class MESHKIT_PT_edit_attribute(bpy.types.Panel):
 			return
 		
 		# Apply buttons
-		op_a = colA.operator("mesh.attribute_apply_constant", text="Apply A", icon=apply_icon) # ADD REC IMPORT CURRENT_FILE EDITMODE_HLT
+		op_a = colA.operator(MESHKIT_OT_attribute_apply_constant.bl_idname, text="Apply A", icon=apply_icon) # ADD REC IMPORT CURRENT_FILE EDITMODE_HLT
 		op_a.which = "A"
-		op_b = colB.operator("mesh.attribute_apply_constant", text="Apply B", icon=apply_icon)
+		op_b = colB.operator(MESHKIT_OT_attribute_apply_constant.bl_idname, text="Apply B", icon=apply_icon)
 		op_b.which = "B"
 		
 		# Gradient controls
@@ -778,7 +780,7 @@ class MESHKIT_PT_edit_attribute(bpy.types.Panel):
 		row.prop(settings, "edit_attribute_item_a", text="")
 		row.prop(settings, "edit_attribute_item_b", text="")
 		col.prop(settings, "edit_attribute_interpolation", text="")
-		col.operator("mesh.attribute_apply_gradient", text="Apply Gradient", icon=apply_icon)
+		col.operator(MESHKIT_OT_attribute_apply_gradient.bl_idname, text="Apply Gradient", icon=apply_icon)
 		
 		# Attribute type label
 		is_curves = obj.type == "CURVES"
@@ -809,10 +811,10 @@ class MESHKIT_PT_edit_attribute(bpy.types.Panel):
 # ------------------------------------------------------------------------
 		
 classes = (
-	MESH_OT_attribute_add,
-	MESH_OT_convert_legacy_curve,
-	MESH_OT_attribute_apply_constant,
-	MESH_OT_attribute_apply_gradient,
+	MESHKIT_OT_attribute_add,
+	MESHKIT_OT_convert_legacy_curve_to_curves,
+	MESHKIT_OT_attribute_apply_constant,
+	MESHKIT_OT_attribute_apply_gradient,
 )
 
 # Registered from the tab category set in the extension preferences
@@ -829,6 +831,3 @@ def unregister():
 	utility_panel.unregister_panels(panels)
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-if __name__ == "__main__":
-	register()

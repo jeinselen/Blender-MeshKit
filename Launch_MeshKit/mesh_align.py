@@ -1,6 +1,7 @@
 import bpy
 
 from . import utility_panel
+from .utility_mode import restore_mode
 
 
 # ---- Helpers -----------------------------------------------------------------
@@ -52,7 +53,7 @@ def compute_offsets(min_x, max_x, min_y, max_y, min_z, max_z, align_x, align_y, 
 	return dx, dy, dz
 
 
-def translate_mesh_local(obj, dx, dy, dz):
+def translate_mesh_local(context, obj, dx, dy, dz):
 	"""
 	Translate all mesh vertices in local space by (dx, dy, dz).
 	Handles edit/object mode safely and preserves the user's current mode.
@@ -60,38 +61,39 @@ def translate_mesh_local(obj, dx, dy, dz):
 	if obj.type != 'MESH':
 		return {'CANCELLED'}
 	
-	# Remember mode to restore later
-	current_mode = bpy.context.mode
+	# Remember mode to restore later (object mode string, not context.mode, which uses different identifiers such as EDIT_MESH)
+	current_mode = obj.mode
 	
 	# Ensure we can edit data
 	if current_mode != 'OBJECT':
 		bpy.ops.object.mode_set(mode='OBJECT')
 	
-	# Shift all verts
-	verts = obj.data.vertices
-	for v in verts:
-		v.co.x += dx
-		v.co.y += dy
-		v.co.z += dz
-	
-	# Update depsgraph/viewports
-	obj.data.update()
-	
-	# Restore prior mode
-	if current_mode != 'OBJECT':
-		try:
-			bpy.ops.object.mode_set(mode=current_mode)
-		except Exception:
-			pass
+	try:
+		# Shift all verts
+		verts = obj.data.vertices
+		for v in verts:
+			v.co.x += dx
+			v.co.y += dy
+			v.co.z += dz
+		
+		# Update depsgraph/viewports
+		obj.data.update()
+	finally:
+		# Restore prior mode
+		if current_mode != 'OBJECT':
+			try:
+				bpy.ops.object.mode_set(mode=current_mode)
+			except RuntimeError:
+				pass
 	
 	return {'FINISHED'}
 
 
 # ---- Operator -----------------------------------------------------------------
 
-class OBJECT_OT_mesh_align_origin(bpy.types.Operator):
+class MESHKIT_OT_mesh_align_origin(bpy.types.Operator):
 	"""Shift active mesh geometry so its XY bounding box aligns to the object origin"""
-	bl_idname = "object.mesh_align_origin"
+	bl_idname = "meshkit.mesh_align_origin"
 	bl_label = "Apply Alignment"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -100,6 +102,7 @@ class OBJECT_OT_mesh_align_origin(bpy.types.Operator):
 		obj = context.active_object
 		return obj is not None and obj.type == 'MESH'
 	
+	@restore_mode
 	def execute(self, context):
 		obj = context.active_object
 		if not obj:
@@ -115,9 +118,9 @@ class OBJECT_OT_mesh_align_origin(bpy.types.Operator):
 		# Compute offsets
 		dx, dy, dz = compute_offsets(
 			min_x, max_x, min_y, max_y, min_z, max_z,
-			context.scene.mesh_kit_settings.mesh_align_x,
-			context.scene.mesh_kit_settings.mesh_align_y,
-			context.scene.mesh_kit_settings.mesh_align_z
+			context.scene.meshkit_settings.mesh_align_x,
+			context.scene.meshkit_settings.mesh_align_y,
+			context.scene.meshkit_settings.mesh_align_z
 		)
 		
 		# Check if mesh is already aligned
@@ -126,15 +129,15 @@ class OBJECT_OT_mesh_align_origin(bpy.types.Operator):
 			return {'CANCELLED'}
 		
 		# Shift mesh
-		result = translate_mesh_local(obj, dx, dy, dz)
+		result = translate_mesh_local(context, obj, dx, dy, dz)
 		if 'FINISHED' in result:
-			self.report({'INFO'}, f"Shifted geometry by ΔX={dx:.6f}, ΔY={dy:.6f}, ΔY={dz:.6f}.")
+			self.report({'INFO'}, f"Shifted geometry by ΔX={dx:.6f}, ΔY={dy:.6f}, ΔZ={dz:.6f}.")
 		return result
 
 
 # ---- Panel --------------------------------------------------------------------
 
-class MESHKIT_PT_mesh_align_origin(bpy.types.Panel):
+class MESHKIT_PT_mesh_align(bpy.types.Panel):
 	"""Panel for aligning geometry to origin in XY"""
 	bl_idname = "MESHKIT_PT_mesh_align"
 	bl_label = "Mesh Align"
@@ -143,7 +146,7 @@ class MESHKIT_PT_mesh_align_origin(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 34
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "meshalign_category"
+	category_preference = "mesh_align_category"
 
 	@classmethod
 	def poll(cls, context):
@@ -156,25 +159,25 @@ class MESHKIT_PT_mesh_align_origin(bpy.types.Panel):
 		
 		col = layout.column(align=True)
 		row1 = col.row(align=True)
-		row1.prop(context.scene.mesh_kit_settings, 'mesh_align_x', expand=True)
+		row1.prop(context.scene.meshkit_settings, 'mesh_align_x', expand=True)
 		row2 = col.row(align=True)
-		row2.prop(context.scene.mesh_kit_settings, 'mesh_align_y', expand=True)
+		row2.prop(context.scene.meshkit_settings, 'mesh_align_y', expand=True)
 		row3 = col.row(align=True)
-		row3.prop(context.scene.mesh_kit_settings, 'mesh_align_z', expand=True)
+		row3.prop(context.scene.meshkit_settings, 'mesh_align_z', expand=True)
 		
 		col.separator()
-		col.operator(OBJECT_OT_mesh_align_origin.bl_idname, icon='PIVOT_CURSOR')
+		col.operator(MESHKIT_OT_mesh_align_origin.bl_idname, icon='PIVOT_CURSOR')
 		# PIVOT_CURSOR OBJECT_ORIGIN EMPTY_AXIS ORIENTATION_CURSOR PIVOT_BOUNDBOX MOD_WIREFRAME CUBE LIGHTPROBE_SPHERE
 
 
 # ---- Registration -------------------------------------------------------------
 
 classes = (
-	OBJECT_OT_mesh_align_origin,
+	MESHKIT_OT_mesh_align_origin,
 )
 
 # Registered from the tab category set in the extension preferences
-panels = [MESHKIT_PT_mesh_align_origin]
+panels = [MESHKIT_PT_mesh_align]
 
 
 def register():
@@ -189,8 +192,3 @@ def unregister():
 	utility_panel.unregister_panels(panels)
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-if __name__ == "__main__":
-	register()
-	

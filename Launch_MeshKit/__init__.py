@@ -10,6 +10,7 @@ from . import radial_offset
 from . import segment_mesh
 from . import edit_attribute
 from . import image_mesh
+from . import utility_migration
 from . import utility_panel
 from . import uv_mesh
 from . import vertex_quantize
@@ -19,110 +20,110 @@ from . import vertex_quantize
 ###########################################################################
 # Global user preferences and UI rendering class
 
-class MeshKitPreferences(bpy.types.AddonPreferences):
+class MESHKIT_AP_preferences(bpy.types.AddonPreferences):
 	bl_idname = __package__
 	
 	########## Copy Paste ##########
 	
-	def update_copypaste_category(self, context):
-		utility_panel.register_panels(copy_paste.panels)
+	def update_copy_paste_category(self, context):
+		utility_panel.register_panels(copy_paste.panels, context)
 	
-	copypaste_category: bpy.props.StringProperty(
+	copy_paste_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_copypaste_category)
+		update=update_copy_paste_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Mesh Align ##########
 	
-	def update_meshalign_category(self, context):
-		utility_panel.register_panels(mesh_align.panels)
+	def update_mesh_align_category(self, context):
+		utility_panel.register_panels(mesh_align.panels, context)
 	
-	meshalign_category: bpy.props.StringProperty(
+	mesh_align_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_meshalign_category)
+		update=update_mesh_align_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 
 	########## Image Mesh ##########
 
-	def update_imagemesh_category(self, context):
-		utility_panel.register_panels(image_mesh.panels)
+	def update_image_mesh_category(self, context):
+		utility_panel.register_panels(image_mesh.panels, context)
 
-	imagemesh_category: bpy.props.StringProperty(
+	image_mesh_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_imagemesh_category)
+		update=update_image_mesh_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Planar UV ##########
 	
-	def update_planaruv_category(self, context):
+	def update_planar_uv_category(self, context):
 		# Includes the Advanced subpanel, which must follow its parent
-		utility_panel.register_panels(planar_uv.panels)
+		utility_panel.register_panels(planar_uv.panels, context)
 	
-	planaruv_category: bpy.props.StringProperty(
+	planar_uv_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_planaruv_category)
+		update=update_planar_uv_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Point Array ##########
 	
-	def update_pointarray_category(self, context):
-		utility_panel.register_panels(point_array.panels)
+	def update_point_array_category(self, context):
+		utility_panel.register_panels(point_array.panels, context)
 	
-	pointarray_category: bpy.props.StringProperty(
+	point_array_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_pointarray_category)
+		update=update_point_array_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Radial Offset ##########
 	
-	def update_radialoffset_category(self, context):
-		utility_panel.register_panels(radial_offset.panels)
+	def update_radial_offset_category(self, context):
+		utility_panel.register_panels(radial_offset.panels, context)
 	
-	radialoffset_category: bpy.props.StringProperty(
+	radial_offset_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_radialoffset_category)
+		update=update_radial_offset_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Segment Mesh ##########
 	
-	def update_segmentmesh_category(self, context):
-		utility_panel.register_panels(segment_mesh.panels)
+	def update_segment_mesh_category(self, context):
+		utility_panel.register_panels(segment_mesh.panels, context)
 	
-	segmentmesh_category: bpy.props.StringProperty(
+	segment_mesh_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_segmentmesh_category)
+		update=update_segment_mesh_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Edit Attribute ##########
 	
-	def update_editattribute_category(self, context):
-		utility_panel.register_panels(edit_attribute.panels)
+	def update_edit_attribute_category(self, context):
+		utility_panel.register_panels(edit_attribute.panels, context)
 	
-	editattribute_category: bpy.props.StringProperty(
+	edit_attribute_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_editattribute_category)
+		update=update_edit_attribute_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## UV to Mesh ##########
 	
 	def update_uv_mesh_category(self, context):
-		utility_panel.register_panels(uv_mesh.panels)
+		utility_panel.register_panels(uv_mesh.panels, context)
 	
 	uv_mesh_category: bpy.props.StringProperty(
 		name="3D View",
@@ -133,25 +134,25 @@ class MeshKitPreferences(bpy.types.AddonPreferences):
 	
 	########## Vertex Quantize ##########
 	
-	def update_vertexquantise_category(self, context):
-		utility_panel.register_panel(vertex_quantize.MESHKIT_PT_vertex_quantize)
+	def update_vertex_quantize_category(self, context):
+		utility_panel.register_panel(vertex_quantize.MESHKIT_PT_vertex_quantize, context)
 	
-	def update_vertexquantiseuv_category(self, context):
-		utility_panel.register_panel(vertex_quantize.MESHKIT_PT_uv_quantize)
+	def update_uv_quantize_category(self, context):
+		utility_panel.register_panel(vertex_quantize.MESHKIT_PT_uv_quantize, context)
 	
 	# 3D view tab
-	vertexquantize_category: bpy.props.StringProperty(
+	vertex_quantize_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_vertexquantise_category)
+		update=update_vertex_quantize_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	# UV editor tab
-	vertexquantizeuv_category: bpy.props.StringProperty(
+	uv_quantize_category: bpy.props.StringProperty(
 		name="UV Editor",
 		description="Choose a UV editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Tool",
-		update=update_vertexquantiseuv_category)
+		update=update_uv_quantize_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
@@ -160,57 +161,55 @@ class MeshKitPreferences(bpy.types.AddonPreferences):
 	
 	# User Interface
 	def draw(self, context):
-		settings = context.scene.mesh_kit_settings
-		
 		layout = self.layout
 #		layout.use_property_split = True
 		
 		########## Copy Paste ##########
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Copy Paste", icon="PASTEDOWN") # COPYDOWN PASTEDOWN DUPLICATE
-		titlegrid.prop(self, "copypaste_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "copy_paste_category", text="", icon="VIEW3D")
 
 		########## Edit Attribute ##########
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Edit Attribute", icon="MESH_DATA")
-		titlegrid.prop(self, "editattribute_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "edit_attribute_category", text="", icon="VIEW3D")
 
 		########## Mesh Align ##########
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Mesh Align", icon="PIVOT_CURSOR") # PIVOT_CURSOR OBJECT_ORIGIN EMPTY_AXIS ORIENTATION_CURSOR PIVOT_BOUNDBOX MOD_WIREFRAME CUBE LIGHTPROBE_SPHERE
-		titlegrid.prop(self, "meshalign_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "mesh_align_category", text="", icon="VIEW3D")
 
 		########## Image Mesh ##########
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Image Mesh", icon="IMAGE_DATA")
-		titlegrid.prop(self, "imagemesh_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "image_mesh_category", text="", icon="VIEW3D")
 		
 		########## Planar UV ##########
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Planar UV", icon="MOD_UVPROJECT") # UV UV_DATA GROUP_UVS MOD_UVPROJECT FACE_MAPS VIEW_ORTHO
-		titlegrid.prop(self, "planaruv_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "planar_uv_category", text="", icon="VIEW3D")
 		
 		########## Point Array ##########
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Point Array", icon="GROUP_VERTEX") # GROUP_VERTEX SNAP_VERTEX OUTLINER_OB_POINTCLOUD OUTLINER_DATA_POINTCLOUD POINTCLOUD_DATA POINTCLOUD_POINT
-		titlegrid.prop(self, "pointarray_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "point_array_category", text="", icon="VIEW3D")
 		
 		########## Radial Offset ##########
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Radial Offset", icon="SPHERE") # SPHERE PARTICLE_PATH PROP_ON PROP_CON
-		titlegrid.prop(self, "radialoffset_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "radial_offset_category", text="", icon="VIEW3D")
 		
 		########## Segment Mesh ##########
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Segment Mesh", icon="MESH_GRID") # MESH_GRID GRID VIEW_ORTHO
-		titlegrid.prop(self, "segmentmesh_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "segment_mesh_category", text="", icon="VIEW3D")
 		
 		########## UV to Mesh ##########
 		
@@ -224,8 +223,8 @@ class MeshKitPreferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Vertex Quantize", icon="UV_VERTEXSEL") # UV_VERTEXSEL NORMALS_VERTEX NORMALS_VERTEX_FACE SNAP_VERTEX
 		row = titlegrid.row()
-		row.prop(self, "vertexquantize_category", text="", icon="VIEW3D")
-		row.prop(self, "vertexquantizeuv_category", text="", icon="UV") # UV MOD_UVPROJECT UV_DATA GROUP_UVS
+		row.prop(self, "vertex_quantize_category", text="", icon="VIEW3D")
+		row.prop(self, "uv_quantize_category", text="", icon="UV") # UV MOD_UVPROJECT UV_DATA GROUP_UVS
 
 
 
@@ -234,7 +233,7 @@ class MeshKitPreferences(bpy.types.AddonPreferences):
 ###########################################################################
 # Local project settings
 
-class MeshKitSettings(bpy.types.PropertyGroup):
+class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 
 	########## Image Mesh ##########
 
@@ -487,7 +486,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 	
 	########## Planar UV ##########
 	
-	projection_axis: bpy.props.EnumProperty(
+	planar_uv_axis: bpy.props.EnumProperty(
 		name='Axis',
 		description='Planar projection axis',
 		items=[
@@ -496,21 +495,21 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('Z', 'Z', 'Z axis projection')
 			],
 		default='X')
-	projection_centre: bpy.props.FloatVectorProperty(
+	planar_uv_centre: bpy.props.FloatVectorProperty(
 		name="Centre",
 		description="Centre of the planar projection mapping area",
 		subtype="TRANSLATION",
 		default=[0.0, 0.0, 0.0],
 		step=1.25,
 		precision=3)
-	projection_size: bpy.props.FloatVectorProperty(
+	planar_uv_size: bpy.props.FloatVectorProperty(
 		name="Size",
 		description="Size of the planar projection mapping area",
 		subtype="TRANSLATION",
 		default=[1.0, 1.0, 1.0],
 		step=1.25,
 		precision=3)
-	projection_space: bpy.props.EnumProperty(
+	planar_uv_space: bpy.props.EnumProperty(
 		name='Space',
 		description='Planar projection coordinate space',
 		items=[
@@ -518,7 +517,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('W', 'World', 'Projection using world space')
 			],
 		default='L')
-	projection_rotation: bpy.props.EnumProperty(
+	planar_uv_rotation: bpy.props.EnumProperty(
 		name='Rotation',
 		description='Planar projection axis',
 		items=[
@@ -528,7 +527,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('-YX', '270', '-YX orientation projection')
 			],
 		default='+XY')
-	projection_flip: bpy.props.EnumProperty(
+	planar_uv_flip: bpy.props.EnumProperty(
 		name='Flip',
 		description='Planar projection axis',
 		items=[
@@ -536,7 +535,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('-1.0', 'Back', 'Projection from negative direction')
 			],
 		default='1.0')
-	projection_align: bpy.props.EnumProperty(
+	planar_uv_align: bpy.props.EnumProperty(
 		name='Alignment',
 		description='UV map alignment',
 		items=[
@@ -549,7 +548,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 	
 	########## Point Array ##########
 	
-	array_type: bpy.props.EnumProperty(
+	point_array_type: bpy.props.EnumProperty(
 		name='Array Type',
 		description='The style of point array to create',
 		items=[
@@ -568,11 +567,11 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		default='GRID')
 	
 	# Global point settings
-	scale_random: bpy.props.BoolProperty(
+	point_array_scale_random: bpy.props.BoolProperty(
 		name="Random Radius",
 		description="Randomise scale between maximum and minimum",
 		default=False)
-	scale_minimum: bpy.props.FloatProperty(
+	point_array_scale_minimum: bpy.props.FloatProperty(
 		name="Radius",
 		description="Minimum scale of the generated points",
 		default=0.2,
@@ -582,7 +581,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=1.0,
 		min=0.0001,
 		max=10.0,)
-	scale_maximum: bpy.props.FloatProperty(
+	point_array_scale_maximum: bpy.props.FloatProperty(
 		name="Radius",
 		description="Maximum scale of the generated points",
 		default=0.4,
@@ -592,21 +591,21 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=1.0,
 		min=0.0001,
 		max=10.0,)
-	rotation_random: bpy.props.BoolProperty(
+	point_array_rotation_random: bpy.props.BoolProperty(
 		name="Random Rotation",
 		description="Rotate each generated point randomly",
 		default=False)
-	polyline: bpy.props.BoolProperty(
+	point_array_polyline: bpy.props.BoolProperty(
 		name="Polyline",
 		description="Sequentially connect data points as a polygon line",
 		default=False)
 
 	# QR Code settings
-	qr_string: bpy.props.StringProperty(
+	point_array_qr_string: bpy.props.StringProperty(
 		name="Text",
 		description="String to encode in the QR code (URL, text, or any data)",
 		default="https://github.com/jeinselen/Blender-MeshKit")
-	qr_error: bpy.props.EnumProperty(
+	point_array_qr_error: bpy.props.EnumProperty(
 		name='Error Correction',
 		description='Amount of redundancy added so the code stays readable when partially obscured (higher levels create larger, denser codes)',
 		items=[
@@ -616,7 +615,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('H', 'High (30%)', 'Recovers roughly 30% of damaged data'),
 			],
 		default='M')
-	qr_invert: bpy.props.EnumProperty(
+	point_array_qr_invert: bpy.props.EnumProperty(
 		name='Invert',
 		description='Generate the dark modules of the code, or the light modules instead',
 		items=[
@@ -624,7 +623,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('BACKGROUND', 'Background', 'Generate a module for each light cell instead (the inverted negative space)'),
 			],
 		default='FOREGROUND')
-	qr_output: bpy.props.EnumProperty(
+	point_array_qr_output: bpy.props.EnumProperty(
 		name='Output',
 		description='Geometry created for each module',
 		items=[
@@ -632,7 +631,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('POLYGONS', 'Polygons', 'One solid quad face per module, producing a flat scannable code with no modifier'),
 			],
 		default='POINTS')
-	qr_corners: bpy.props.EnumProperty(
+	point_array_qr_corners: bpy.props.EnumProperty(
 		name='Corners',
 		description='How the three finder patterns (positioning markers) are represented',
 		items=[
@@ -642,7 +641,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		default='MESH')
 
 	# Cubic Grid settings
-	grid_count: bpy.props.IntVectorProperty(
+	point_array_grid_count: bpy.props.IntVectorProperty(
 		name="Count",
 		subtype="XYZ",
 		description="Number of points created in each dimension",
@@ -652,14 +651,14 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=32,
 		min=1,
 		max=1024)
-	grid_ground: bpy.props.BoolProperty(
+	point_array_grid_ground: bpy.props.BoolProperty(
 		name="Grounded",
 		description="Align the base of the cubic grid to Z = 0.0",
 		default=False)
 	
 	# Golden Angle settings
 	# Often goes by Fibonacci or Vogel spiral, a specific type of Fermat spiral using the golden angle
-	golden_count: bpy.props.IntProperty(
+	point_array_golden_count: bpy.props.IntProperty(
 		name="Count",
 		description="Number of points to create in the golden angle spiral",
 		default=128,
@@ -668,13 +667,13 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=10000,
 		min=1,
 		max=100000,)
-	golden_fill: bpy.props.BoolProperty(
+	point_array_golden_fill: bpy.props.BoolProperty(
 		name="Fill Gap",
 		description="Starts the pattern with an extra point near the middle, better filling the visual gap that occurs in a true Vogel array",
 		default=False)
 	
 	# Poisson Disc settings
-	area_shape: bpy.props.EnumProperty(
+	point_array_area_shape: bpy.props.EnumProperty(
 		name='Area Shape',
 		description='Mask for the area where points will be created',
 		items=[
@@ -684,7 +683,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('HULL', 'Hull', 'Spherical hull, adding points just to the surface of a spherical area'),
 			],
 		default='BOX')
-	area_size: bpy.props.FloatVectorProperty(
+	point_array_area_size: bpy.props.FloatVectorProperty(
 		name="Dimensions",
 		subtype="XYZ",
 		description="Size of the area where points will be created",
@@ -694,7 +693,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=10.0,
 		min=0.0,
 		max=1000.0)
-	area_alignment: bpy.props.EnumProperty(
+	point_array_area_alignment: bpy.props.EnumProperty(
 		name='Alignment',
 		description='Sets how points align to the boundary of the array',
 		items=[
@@ -702,7 +701,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('RADIUS', 'Radius', 'Fits the point radius within the boundary area (if the radius is larger than a dimension, it will still extend beyond)')
 			],
 		default='CENTER')
-	area_truncate: bpy.props.FloatProperty(
+	point_array_area_truncate: bpy.props.FloatProperty(
 		name="Truncate",
 		description="Trims the extent of the hull starting at -Z",
 		default=0.0,
@@ -712,7 +711,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=0.0,
 		max=1.0)
 	# Point generation limits
-	max_elements: bpy.props.IntProperty(
+	point_array_max_elements: bpy.props.IntProperty(
 		name="Points",
 		description="The maximum number of points that can be created (higher numbers will attempt to fill the space more)",
 		default=1000,
@@ -721,7 +720,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=1000,
 		min=1,
 		max=10000,)
-	max_failures: bpy.props.IntProperty(
+	point_array_max_failures: bpy.props.IntProperty(
 		name="Failures",
 		description="The maximum number of consecutive failures before quitting (higher numbers won't give up when the odds are poor)",
 		default=10000,
@@ -730,7 +729,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=100000,
 		min=10,
 		max=1000000,)
-	max_attempts: bpy.props.IntProperty(
+	point_array_max_attempts: bpy.props.IntProperty(
 		name="Attempts",
 		description="The maximum number of placement attempts before quitting (higher numbers can take minutes to process)",
 		default=1000000,
@@ -740,25 +739,25 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=100,
 		max=100000000,)
 	# Persistent feedback data
-	feedback_elements: bpy.props.StringProperty(
+	point_array_feedback_elements: bpy.props.StringProperty(
 		name="Feedback",
 		description="Stores the total points from the last created array",
 		default="",)
-	feedback_failures: bpy.props.StringProperty(
+	point_array_feedback_failures: bpy.props.StringProperty(
 		name="Feedback",
 		description="Stores the maximum number of consecutive failures from the last created array",
 		default="",)
-	feedback_attempts: bpy.props.StringProperty(
+	point_array_feedback_attempts: bpy.props.StringProperty(
 		name="Feedback",
 		description="Stores the total attempts from the last created array",
 		default="",)
-	feedback_time: bpy.props.StringProperty(
+	point_array_feedback_time: bpy.props.StringProperty(
 		name="Feedback",
 		description="Stores the total time spent processing the last created array",
 		default="",)
 
 	# Shared array count (Rectangular uses both X and Y, Triangular/Tri-Hex/Hexagonal use only the first value)
-	array_count: bpy.props.IntVectorProperty(
+	point_array_count: bpy.props.IntVectorProperty(
 		name="Count",
 		subtype="XYZ",
 		size=2,
@@ -771,7 +770,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		max=100)
 
 	# Shared subdivision settings (Rectangular, Triangular, Tri-Hex, Hexagonal)
-	division_levels: bpy.props.IntProperty(
+	point_array_division_levels: bpy.props.IntProperty(
 		name="Divisions",
 		description="The number of times the algorithm will loop through dividing points",
 		default=2,
@@ -780,7 +779,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=4,
 		min=0,
 		max=8,)
-	division_percentage: bpy.props.FloatProperty(
+	point_array_division_percentage: bpy.props.FloatProperty(
 		name="Percentage",
 		description="Percentage chance that points will be selected for division",
 		default=0.5,
@@ -792,7 +791,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		max=1.0,)
 
 	# Random Walk settings
-	walk_dimensions: bpy.props.EnumProperty(
+	point_array_walk_dimensions: bpy.props.EnumProperty(
 		name='Dimensions',
 		description='Dimensions in which points will be created',
 		items=[
@@ -800,7 +799,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('3D', '3D', 'Randomly generate points in all 3 dimensions'),
 			],
 		default='3D')
-	walk_directionality: bpy.props.FloatProperty(
+	point_array_walk_directionality: bpy.props.FloatProperty(
 		name="Directionality",
 		description="Amount to favour the specified vector when generating each step",
 		default=0.0,
@@ -810,7 +809,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=1.0,
 		min=0.0,
 		max=1.0,)
-	walk_vector: bpy.props.FloatVectorProperty(
+	point_array_walk_vector: bpy.props.FloatVectorProperty(
 		name="Vector",
 		subtype="XYZ",
 		description="Vector to favour when generating each step",
@@ -819,7 +818,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		soft_max=1.0,
 		min=-1.0,
 		max=1.0,)
-	walk_rotation: bpy.props.EnumProperty(
+	point_array_walk_rotation: bpy.props.EnumProperty(
 		name='Rotation',
 		description='How rotation is assigned to each generated point',
 		items=[
@@ -828,7 +827,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('BEHIND', 'Look Behind', 'Each point will aim at the previous point in the sequence'),
 			],
 		default='RANDOM')
-	walk_decay: bpy.props.BoolProperty(
+	point_array_walk_decay: bpy.props.BoolProperty(
 		name="Radius Decay",
 		description='Linearly reduces the maximum radius based on the number of elements created and the maximum number of elements',
 		default=False)
@@ -837,7 +836,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 
 	########## Radial Offset ##########
 	
-	offset_position: bpy.props.EnumProperty(
+	radial_offset_position: bpy.props.EnumProperty(
 		name='Position',
 		description='Centre point of the transform operation',
 		items=[
@@ -848,7 +847,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('CURSOR', '3D Cursor', 'Scales using the 3D cursor position')
 			],
 		default='OBJECT')
-	offset_position_custom: bpy.props.FloatVectorProperty(
+	radial_offset_position_custom: bpy.props.FloatVectorProperty(
 		name="Custom",
 		description="Position to scale from",
 		subtype="TRANSLATION",
@@ -857,7 +856,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		precision=3,
 		soft_min=-1.0,
 		soft_max=1.0)
-	offset_distance: bpy.props.FloatVectorProperty(
+	radial_offset_distance: bpy.props.FloatVectorProperty(
 		name="Offset",
 		description="Radial offset without scaling distortion",
 		subtype="TRANSLATION",
@@ -871,7 +870,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 	
 	########## Segment Mesh ##########
 	
-	tile_size: bpy.props.FloatVectorProperty(
+	segment_mesh_tile_size: bpy.props.FloatVectorProperty(
 		name='Size',
 		description='Size of each X/Y tile',
 		subtype='XYZ_LENGTH',
@@ -884,7 +883,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=0.0,
 		max=10000.0,
 		update=segment_mesh.meshkit_segment_mesh_preview)
-	tile_count: bpy.props.IntVectorProperty(
+	segment_mesh_tile_count: bpy.props.IntVectorProperty(
 		name="Count",
 		description="Number of X/Y tiles",
 		subtype="XYZ",
@@ -896,7 +895,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=1,
 		max=64,
 		update=segment_mesh.meshkit_segment_mesh_preview)
-	tile_bounds: bpy.props.EnumProperty(
+	segment_mesh_tile_bounds: bpy.props.EnumProperty(
 		name = 'Include',
 		description = 'Specify if geometry outside the tile area will be included in the nearest tile or not',
 		items = [
@@ -904,7 +903,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('OUT', 'Extend Edges', 'Includes content beyond the edges of the tile array, ensuring nothing is left out')
 			],
 		default = 'OUT')
-	tile_segment: bpy.props.EnumProperty(
+	segment_mesh_tile_segment: bpy.props.EnumProperty(
 		name = 'Segment',
 		description = 'Segment mesh by individual polygons or connected mesh islands',
 		items = [
@@ -913,7 +912,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('WEIGHTED', 'Island Weighted', 'Segment mesh based on the weighted polygon positions of each contiguous island (maintains merged elements)')
 			],
 		default = 'WEIGHTED')
-	tile_origin: bpy.props.EnumProperty(
+	segment_mesh_tile_origin: bpy.props.EnumProperty(
 		name = 'Origin',
 		description = 'Choose the desired origin for each tile',
 		items = [
@@ -925,7 +924,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 			('VOLUME', 'Volume', 'Set each tile origin to the geometry volume')
 			],
 		default = 'TILE')
-	show_preview: bpy.props.BoolProperty(
+	segment_mesh_show_preview: bpy.props.BoolProperty(
 		name="Preview",
 		description="Enable preview grid mesh",
 		default=False,
@@ -957,15 +956,15 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 	
 	########## Vertex Quantize ##########
 	
-	vert_dimensions: bpy.props.EnumProperty(
-		name='Vertex Quantization',
-		description='Planar projection coordinate space',
+	vertex_quantize_dimensions: bpy.props.EnumProperty(
+		name='Dimensions',
+		description='Vertex quantization dimension mode',
 		items=[
-			('True', 'Uniform', 'Use uniform XYZ dimension snapping'),
-			('False', 'Separate', 'Use non-uniform snapping with separate XYZ values')
+			('UNIFORM', 'Uniform', 'Use uniform XYZ dimension snapping'),
+			('SEPARATE', 'Separate', 'Use non-uniform snapping with separate XYZ values')
 			],
-		default='True')
-	vert_uniform: bpy.props.FloatProperty(
+		default='UNIFORM')
+	vertex_quantize_uniform: bpy.props.FloatProperty(
 		name="Uniform Quantization Value",
 		description="Uniform snapping across XYZ axis",
 		subtype="DISTANCE",
@@ -975,7 +974,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=0.0,
 		soft_min=0.0,
 		soft_max=1.0)
-	vert_xyz: bpy.props.FloatVectorProperty(
+	vertex_quantize_xyz: bpy.props.FloatVectorProperty(
 		name="XYZ Quantization",
 		description="XYZ snapping distances",
 		subtype="TRANSLATION",
@@ -986,23 +985,23 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=0,
 		soft_min=0.0,
 		soft_max=1.0)
-	uv_type: bpy.props.EnumProperty(
-		name='Space',
-		description='Planar projection coordinate space',
+	uv_quantize_type: bpy.props.EnumProperty(
+		name='Mode',
+		description='UV quantization mode',
 		items=[
 			('DIV', 'Divisions', 'Specify snapping as UV divisions'),
 			('VAL', 'Values', 'Specify snapping as UV value increments')
 			],
 		default='DIV')
-	uv_dimensions: bpy.props.EnumProperty(
-		name='Space',
-		description='Planar projection coordinate space',
+	uv_quantize_dimensions: bpy.props.EnumProperty(
+		name='Dimensions',
+		description='UV quantization dimension mode',
 		items=[
-			('True', 'Uniform', 'Use uniform UV dimension snapping'),
-			('False', 'Separate', 'Use non-uniform snapping with separate UV values')
+			('UNIFORM', 'Uniform', 'Use uniform UV dimension snapping'),
+			('SEPARATE', 'Separate', 'Use non-uniform snapping with separate UV values')
 			],
-		default='True')
-	uv_div_uniform: bpy.props.IntProperty(
+		default='UNIFORM')
+	uv_quantize_div_uniform: bpy.props.IntProperty(
 		name="UV Quantization",
 		description="UV snapping grid division",
 		subtype="NONE",
@@ -1011,7 +1010,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=0,
 		soft_min=1,
 		soft_max=100)
-	uv_div: bpy.props.IntVectorProperty(
+	uv_quantize_div: bpy.props.IntVectorProperty(
 		name="UV Quantization",
 		description="UV snapping grid divisions",
 		subtype="NONE",
@@ -1021,7 +1020,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=0,
 		soft_min=1,
 		soft_max=100)
-	uv_val_uniform: bpy.props.FloatProperty(
+	uv_quantize_val_uniform: bpy.props.FloatProperty(
 		name="UV Quantization",
 		description="UV snapping grid value increment",
 		subtype="NONE",
@@ -1031,7 +1030,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 		min=0,
 		soft_min=0,
 		soft_max=1)
-	uv_val: bpy.props.FloatVectorProperty(
+	uv_quantize_val: bpy.props.FloatVectorProperty(
 		name="UV Quantization",
 		description="UV snapping grid value increments",
 		subtype="NONE",
@@ -1053,7 +1052,7 @@ class MeshKitSettings(bpy.types.PropertyGroup):
 # •Registration function
 # •Unregistration function
 
-classes = (MeshKitPreferences, MeshKitSettings)
+classes = (MESHKIT_AP_preferences, MESHKIT_PG_settings)
 
 
 
@@ -1063,7 +1062,10 @@ def register():
 		bpy.utils.register_class(cls)
 
 	# Add extension settings reference
-	bpy.types.Scene.mesh_kit_settings = bpy.props.PointerProperty(type=MeshKitSettings)
+	bpy.types.Scene.meshkit_settings = bpy.props.PointerProperty(type=MESHKIT_PG_settings)
+
+	# Migrate data from previous naming conventions (after the new settings are available)
+	utility_migration.register()
 
 	########## Register Components ##########
 	copy_paste.register()
@@ -1092,15 +1094,12 @@ def unregister():
 	planar_uv.unregister()
 	copy_paste.unregister()
 
+	# Remove migration support
+	utility_migration.unregister()
+
 	# Remove extension settings reference
-	del bpy.types.Scene.mesh_kit_settings
+	del bpy.types.Scene.meshkit_settings
 	
 	# Deregister classes
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-
-if __name__ == "__main__":
-	register()
-

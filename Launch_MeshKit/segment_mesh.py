@@ -2,19 +2,23 @@ import bpy
 import bmesh
 from mathutils import Vector
 from mathutils import Matrix
-from bpy.app.handlers import persistent
 
 from . import utility_panel
 
 ###########################################################################
 # Main class
 
-class MeshKit_Segment_Mesh(bpy.types.Operator):
-	bl_idname = "object.meshkit_segment_mesh"
+class MESHKIT_OT_segment_mesh(bpy.types.Operator):
+	bl_idname = "meshkit.segment_mesh"
 	bl_label = "Segment Mesh"
 	bl_description = "Divide large meshes into grid-based components for more efficient rendering in realtime game engines"
 	bl_options = {'REGISTER', 'UNDO'}
 	
+	@classmethod
+	def poll(cls, context):
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH' and len(obj.data.polygons) > 0
+
 	def invoke(self, context, event):
 		return context.window_manager.invoke_props_dialog(self)
 	
@@ -27,15 +31,16 @@ class MeshKit_Segment_Mesh(bpy.types.Operator):
 	
 	def execute(self, context):
 		# Set up local variables
-		sizeX = context.scene.mesh_kit_settings.tile_size[0]
-		sizeY = context.scene.mesh_kit_settings.tile_size[1]
-		countX = context.scene.mesh_kit_settings.tile_count[0]
-		countY = context.scene.mesh_kit_settings.tile_count[1]
+		settings = context.scene.meshkit_settings
+		sizeX = settings.segment_mesh_tile_size[0]
+		sizeY = settings.segment_mesh_tile_size[1]
+		countX = settings.segment_mesh_tile_count[0]
+		countY = settings.segment_mesh_tile_count[1]
 		startX = sizeX * float(countX) * -0.5
 		startY = sizeY * float(countY) * -0.5
-		segment = context.scene.mesh_kit_settings.tile_segment
-		origin = context.scene.mesh_kit_settings.tile_origin
-		bounds = True if context.scene.mesh_kit_settings.tile_bounds == "OUT" else False
+		segment = settings.segment_mesh_tile_segment
+		origin = settings.segment_mesh_tile_origin
+		bounds = True if settings.segment_mesh_tile_bounds == "OUT" else False
 		attribute_name = "island_position"
 		
 		# Get active object by name instead of by active reference (so the source object doesn't change during processing)
@@ -55,10 +60,10 @@ class MeshKit_Segment_Mesh(bpy.types.Operator):
 		
 		# Calculate island positions using Geometry Nodes (more than hundreds of times faster than manual BMesh calculation)
 		if segment != "POLY":
-			mod = mesh_object.modifiers.new(name="MeshKit-StoreIslandAttributes-TEMP", type='NODES')
+			mod = mesh_object.modifiers.new(name="meshkit_store_island_attributes_temp", type='NODES')
 			mod.node_group = store_island_attributes_node_group()
-			bpy.ops.object.modifier_apply(modifier="MeshKit-StoreIslandAttributes-TEMP")
-			bpy.data.node_groups.remove(bpy.data.node_groups["MeshKit-StoreIslandAttributes-TEMP"])
+			bpy.ops.object.modifier_apply(modifier="meshkit_store_island_attributes_temp")
+			bpy.data.node_groups.remove(bpy.data.node_groups["meshkit_store_island_attributes_temp"])
 		
 		# Save current 3D cursor location and pivot point
 		original_cursor = context.scene.cursor.matrix
@@ -186,9 +191,8 @@ class MeshKit_Segment_Mesh(bpy.types.Operator):
 
 
 # Many thanks to Brendan Parmer for making this easy https://github.com/BrendanParmer/NodeToPython
-@persistent
 def store_island_attributes_node_group():
-	store_island_attributes= bpy.data.node_groups.new(type = 'GeometryNodeTree', name = "MeshKit-StoreIslandAttributes-TEMP")
+	store_island_attributes= bpy.data.node_groups.new(type = 'GeometryNodeTree', name = "meshkit_store_island_attributes_temp")
 	
 	#initialize store_island_attributes nodes
 	#store_island_attributes outputs
@@ -379,24 +383,25 @@ def store_island_attributes_node_group():
 
 
 
-@persistent
 def meshkit_segment_mesh_preview(self, context):
-	mesh_name = "MeshKit-SegmentMeshPreview-TEMP"
+	mesh_name = "meshkit_segment_mesh_preview_temp"
 	
 	# Remove existing mesh data block (and associated object) if it exists
 	if mesh_name in bpy.data.meshes:
 		bpy.data.meshes.remove(bpy.data.meshes[mesh_name])
 	
+	settings = context.scene.meshkit_settings
+
 	# Stop now if the preview mesh is disabled
-	if not context.scene.mesh_kit_settings.show_preview:
+	if not settings.segment_mesh_show_preview:
 		# Done
 		return None
 	
 	# Set up local variables
-	sizeX = context.scene.mesh_kit_settings.tile_size[0]
-	sizeY = context.scene.mesh_kit_settings.tile_size[1]
-	countX = context.scene.mesh_kit_settings.tile_count[0]
-	countY = context.scene.mesh_kit_settings.tile_count[1]
+	sizeX = settings.segment_mesh_tile_size[0]
+	sizeY = settings.segment_mesh_tile_size[1]
+	countX = settings.segment_mesh_tile_count[0]
+	countY = settings.segment_mesh_tile_count[1]
 	
 	# Save the current object selection
 	active_object_name = str(context.active_object.name) if context.active_object else False
@@ -453,27 +458,20 @@ class MESHKIT_PT_segment_mesh(bpy.types.Panel):
 	bl_options = {'DEFAULT_CLOSED'}
 	bl_label = "Segment Mesh"
 	bl_idname = "MESHKIT_PT_segment_mesh"
-	category_preference = "segmentmesh_category"
+	category_preference = "segment_mesh_category"
 
 	@classmethod
 	def poll(cls, context):
 		return True
-	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + " | Error in Mesh Kit Segment Mesh panel header")
 			
 	def draw(self, context):
 		try:
+			settings = context.scene.meshkit_settings
 			# Check if mesh object is selected
 			if context.active_object and context.active_object.type == 'MESH' and len(context.active_object.data.polygons) > 0:
-				button_enable = True
-				button_title = "Create " + str(context.scene.mesh_kit_settings.tile_count[0] * context.scene.mesh_kit_settings.tile_count[1]) + " Segments"
+				button_title = "Create " + str(settings.segment_mesh_tile_count[0] * settings.segment_mesh_tile_count[1]) + " Segments"
 				button_icon = "MESH_GRID"
 			else:
-				button_enable = False
 				button_title = "Select Mesh"
 				button_icon = "OUTLINER_DATA_MESH"
 			
@@ -482,21 +480,15 @@ class MESHKIT_PT_segment_mesh(bpy.types.Panel):
 			layout.use_property_decorate = False # No animation
 			layout.use_property_split = True
 			
-			layout.prop(context.scene.mesh_kit_settings, 'tile_size')
-			layout.prop(context.scene.mesh_kit_settings, 'tile_count')
+			layout.prop(settings, 'segment_mesh_tile_size')
+			layout.prop(settings, 'segment_mesh_tile_count')
 			col = layout.column(align=True)
-			col.prop(context.scene.mesh_kit_settings, 'tile_bounds')
-			col.prop(context.scene.mesh_kit_settings, 'tile_segment')
-			col.prop(context.scene.mesh_kit_settings, 'tile_origin')
-			layout.prop(context.scene.mesh_kit_settings, 'show_preview')
+			col.prop(settings, 'segment_mesh_tile_bounds')
+			col.prop(settings, 'segment_mesh_tile_segment')
+			col.prop(settings, 'segment_mesh_tile_origin')
+			layout.prop(settings, 'segment_mesh_show_preview')
 						
-			if button_enable:
-				layout.operator(MeshKit_Segment_Mesh.bl_idname, text = button_title, icon = button_icon)
-			else:
-				disabled = layout.row()
-				disabled.active = False
-				disabled.enabled = False
-				disabled.operator(MeshKit_Segment_Mesh.bl_idname, text = button_title, icon = button_icon)
+			layout.operator(MESHKIT_OT_segment_mesh.bl_idname, text = button_title, icon = button_icon)
 			
 		except Exception as exc:
 			print(str(exc) + " | Error in Mesh Kit Segment Mesh panel")
@@ -507,7 +499,7 @@ class MESHKIT_PT_segment_mesh(bpy.types.Panel):
 # Registration
 
 classes = (
-	MeshKit_Segment_Mesh,
+	MESHKIT_OT_segment_mesh,
 )
 
 # Registered from the tab category set in the extension preferences
@@ -528,8 +520,3 @@ def unregister():
 	utility_panel.unregister_panels(panels)
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-
-if __name__ == "__main__":
-	register()

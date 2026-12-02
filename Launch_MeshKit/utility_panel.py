@@ -6,12 +6,13 @@ import bpy
 # reloading the extension.
 #
 # Each panel class must define "category_preference", the name of the string property
-# in ProductionKitPreferences that holds its tab category.
+# in MESHKIT_AP_preferences that holds its tab category.
 
-def register_panel(cls):
+def register_panel(cls, context=None):
 	# Unregister first, allowing the category of an already visible panel to be replaced
 	unregister_panel(cls)
-	category = getattr(bpy.context.preferences.addons[__package__].preferences, cls.category_preference, "")
+	ctx = context if context is not None else bpy.context
+	category = getattr(ctx.preferences.addons[__package__].preferences, cls.category_preference, "")
 	if len(category) > 0:
 		cls.bl_category = category
 		bpy.utils.register_class(cls)
@@ -22,11 +23,11 @@ def unregister_panel(cls):
 	except RuntimeError:
 		pass
 
-def register_panels(panels):
+def register_panels(panels, context=None):
 	# Subpanels are removed before their parent, and registered after it
 	unregister_panels(panels)
 	for cls in panels:
-		register_panel(cls)
+		register_panel(cls, context)
 
 def unregister_panels(panels):
 	for cls in reversed(panels):

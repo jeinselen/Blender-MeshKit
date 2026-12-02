@@ -2,34 +2,29 @@ schema_version = "1.0.0"
 
 id = "Launch_Mesh_Kit"
 name = "Launch Mesh Kit"
-version = "0.3.2"
+version = "0.4.0"
 tagline = "Geometry tools for copy/paste, arrays, UV mapping and more"
 maintainer = "John Einselen <jeinselen@gmail.com>"
 website = "https://github.com/jeinselen/Blender-MeshKit"
+support = "https://github.com/jeinselen/Blender-MeshKit/issues"
+license = ["SPDX:GPL-3.0-or-later"]
 type = "add-on"
-
-# https://docs.blender.org/manual/en/dev/advanced/extensions/tags.html
-tags = ["3D View", "Modeling", "Mesh", "Object", "Pipeline", "Scene", "UV"]
-
-blender_version_min = "4.5.0"
-#blender_version_max = "5.9.9"
+tags = ["3D View", "Add Mesh", "Modeling", "Mesh", "Object", "Pipeline", "Scene", "UV"]
+blender_version_min = "5.2.0"
 
 # Bundled Python dependencies (installed automatically by Blender's extension system)
 # segno: pure-Python, zero-dependency QR Code generator (BSD licensed), used by the Point Array QR Code type
 wheels = ["./wheels/segno-1.6.6-py3-none-any.whl"]
 
-# https://docs.blender.org/manual/en/dev/advanced/extensions/licenses.html
-license = ["SPDX:GPL-3.0-or-later"]
-
 [permissions]
 files = "Import source images from disk"
 
-## Optional: add-ons can list which resources they will require:
-## * files (for access of any filesystem operations)
-## * network (for internet access)
-## * clipboard (to read and/or write the system clipboard)
-## * camera (to capture photos and videos)
-## * microphone (to capture audio)
-##
-## If using network, remember to also check `bpy.app.online_access`
-## https://docs.blender.org/manual/en/dev/advanced/extensions/addons.html#internet-access
+[build]
+paths_exclude_pattern = [
+	"__pycache__/",
+	"*.pyc",
+	"/.git/",
+	"/*.zip",
+	".DS_Store",
+	"**/.DS_Store",
+]

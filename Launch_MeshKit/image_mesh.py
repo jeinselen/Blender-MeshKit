@@ -686,9 +686,9 @@ def _replace_managed_object(obj, filepath, settings):
 ###########################################################################
 # Operators
 
-class OBJECT_OT_image_mesh_import(bpy.types.Operator, ImportHelper):
+class MESHKIT_OT_image_mesh_import(bpy.types.Operator, ImportHelper):
 	"""Import one or more images as managed, segmented mesh objects"""
-	bl_idname = "object.image_mesh_import"
+	bl_idname = "meshkit.image_mesh_import"
 	bl_label = "Import Images"
 	bl_description = "Import one or more images as mesh objects using the current Image Mesh settings"
 	bl_options = {"REGISTER", "UNDO"}
@@ -706,7 +706,7 @@ class OBJECT_OT_image_mesh_import(bpy.types.Operator, ImportHelper):
 		return context.mode == "OBJECT"
 	
 	def execute(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		paths = [os.path.join(self.directory, item.name) for item in self.files]
 		if not paths and self.filepath:
 			paths = [self.filepath]
@@ -753,9 +753,9 @@ class OBJECT_OT_image_mesh_import(bpy.types.Operator, ImportHelper):
 		return {"FINISHED"} if created else {"CANCELLED"}
 
 
-class OBJECT_OT_image_mesh_update_selected(bpy.types.Operator):
+class MESHKIT_OT_image_mesh_update_selected(bpy.types.Operator):
 	"""Rebuild selected managed image meshes from their source files"""
-	bl_idname = "object.image_mesh_update_selected"
+	bl_idname = "meshkit.image_mesh_update_selected"
 	bl_label = "Update Selected"
 	bl_description = "Rebuild every selected Image Mesh object with the current settings"
 	bl_options = {"REGISTER", "UNDO"}
@@ -767,13 +767,13 @@ class OBJECT_OT_image_mesh_update_selected(bpy.types.Operator):
 		)
 	
 	def execute(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		return _update_objects(self, _managed_objects(context.selected_objects), settings)
 
 
-class OBJECT_OT_image_mesh_replace_active(bpy.types.Operator, ImportHelper):
+class MESHKIT_OT_image_mesh_replace_active(bpy.types.Operator, ImportHelper):
 	"""Replace the active managed image mesh with a different source image"""
-	bl_idname = "object.image_mesh_replace_active"
+	bl_idname = "meshkit.image_mesh_replace_active"
 	bl_label = "Replace Active"
 	bl_description = "Choose a new source image for the active managed object, preserving its object and customized material"
 	bl_options = {"REGISTER", "UNDO"}
@@ -793,7 +793,7 @@ class OBJECT_OT_image_mesh_replace_active(bpy.types.Operator, ImportHelper):
 		)
 	
 	def execute(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		obj = context.active_object
 		if _source_path(obj) is None:
 			self.report({"ERROR"}, "Active object is not a managed Image Mesh object")
@@ -839,10 +839,10 @@ class MESHKIT_PT_image_mesh(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 36
 	bl_options = {"DEFAULT_CLOSED"}
-	category_preference = "imagemesh_category"
+	category_preference = "image_mesh_category"
 	
 	def draw(self, context):
-		settings = context.scene.mesh_kit_settings
+		settings = context.scene.meshkit_settings
 		layout = self.layout
 		layout.use_property_decorate = False
 		layout.use_property_split = True
@@ -884,10 +884,10 @@ class MESHKIT_PT_image_mesh(bpy.types.Panel):
 		
 		
 		
-		layout.operator(OBJECT_OT_image_mesh_import.bl_idname, icon="IMAGE_DATA")
+		layout.operator(MESHKIT_OT_image_mesh_import.bl_idname, icon="IMAGE_DATA")
 		row = layout.row(align=True)
-		row.operator(OBJECT_OT_image_mesh_update_selected.bl_idname, text="Update Selected")
-		row.operator(OBJECT_OT_image_mesh_replace_active.bl_idname, text="Replace Active")
+		row.operator(MESHKIT_OT_image_mesh_update_selected.bl_idname, text="Update Selected")
+		row.operator(MESHKIT_OT_image_mesh_replace_active.bl_idname, text="Replace Active")
 		
 		obj = context.active_object
 		source = _source_path(obj)
@@ -905,9 +905,9 @@ class MESHKIT_PT_image_mesh(bpy.types.Panel):
 
 
 classes = (
-	OBJECT_OT_image_mesh_import,
-	OBJECT_OT_image_mesh_update_selected,
-	OBJECT_OT_image_mesh_replace_active,
+	MESHKIT_OT_image_mesh_import,
+	MESHKIT_OT_image_mesh_update_selected,
+	MESHKIT_OT_image_mesh_replace_active,
 )
 
 panels = [MESHKIT_PT_image_mesh]
@@ -923,8 +923,3 @@ def unregister():
 	utility_panel.unregister_panels(panels)
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-if __name__ == "__main__":
-	register()
-	
