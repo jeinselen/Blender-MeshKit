@@ -522,9 +522,7 @@ def _ensure_shader_group():
 def _create_material(name, image):
 	material = bpy.data.materials.new(name=name)
 	material[MATERIAL_TAG] = True
-	material.use_nodes = True
-	if hasattr(material, "surface_render_method"):
-		material.surface_render_method = "DITHERED"
+	material.surface_render_method = "DITHERED"
 	
 	nodes = material.node_tree.nodes
 	nodes.clear()
@@ -549,7 +547,7 @@ def _create_material(name, image):
 
 
 def _source_texture_node(material):
-	if material is None or not material.use_nodes or material.node_tree is None:
+	if material is None or material.node_tree is None:
 		return None
 	for node in material.node_tree.nodes:
 		if node.bl_idname == "ShaderNodeTexImage" and node.get(TEXTURE_NODE_TAG):

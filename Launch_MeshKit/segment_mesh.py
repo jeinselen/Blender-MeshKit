@@ -1,5 +1,6 @@
 import bpy
 import bmesh
+from bisect import bisect_left
 from mathutils import Vector
 from mathutils import Matrix
 
@@ -18,7 +19,7 @@ class MESHKIT_OT_segment_mesh(bpy.types.Operator):
 	def poll(cls, context):
 		obj = context.active_object
 		return obj is not None and obj.type == 'MESH' and len(obj.data.polygons) > 0
-
+	
 	def invoke(self, context, event):
 		return context.window_manager.invoke_props_dialog(self)
 	
@@ -30,7 +31,6 @@ class MESHKIT_OT_segment_mesh(bpy.types.Operator):
 			print(str(exc) + ' | Error in Mesh Kit Segment Mesh: Begin segmentation confirmation')
 	
 	def execute(self, context):
-		# Set up local variables
 		settings = context.scene.meshkit_settings
 		sizeX = settings.segment_mesh_tile_size[0]
 		sizeY = settings.segment_mesh_tile_size[1]
@@ -40,116 +40,105 @@ class MESHKIT_OT_segment_mesh(bpy.types.Operator):
 		startY = sizeY * float(countY) * -0.5
 		segment = settings.segment_mesh_tile_segment
 		origin = settings.segment_mesh_tile_origin
-		bounds = True if settings.segment_mesh_tile_bounds == "OUT" else False
-		attribute_name = "island_position"
-		
-		# Get active object by name instead of by active reference (so the source object doesn't change during processing)
-		object_name = str(context.active_object.name)
-		mesh_object = bpy.data.objects[object_name]
-		
-		# Deselect all
-		bpy.ops.object.mode_set(mode='EDIT')
-		bpy.ops.mesh.select_all(action='DESELECT')
-		bpy.ops.object.mode_set(mode='OBJECT')
-		
-		# Apply all transforms (otherwise world-space calculations are going to be all off)
-		bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-		
-		# May need to apply all modifiers if significant changes are made to the geometry via modifiers
-#		bpy.ops.object.apply_all_modifiers()
-		
-		# Calculate island positions using Geometry Nodes (more than hundreds of times faster than manual BMesh calculation)
-		if segment != "POLY":
-			mod = mesh_object.modifiers.new(name="meshkit_store_island_attributes_temp", type='NODES')
-			mod.node_group = store_island_attributes_node_group()
-			bpy.ops.object.modifier_apply(modifier="meshkit_store_island_attributes_temp")
-			bpy.data.node_groups.remove(bpy.data.node_groups["meshkit_store_island_attributes_temp"])
-		
-		# Save current 3D cursor location and pivot point
-		original_cursor = context.scene.cursor.matrix
+		bounds = settings.segment_mesh_tile_bounds == "OUT"
+		mesh_object = context.active_object
+		original_active = mesh_object
+		original_selection = tuple(context.selected_objects)
+		original_mode = mesh_object.mode
+		original_cursor = context.scene.cursor.matrix.copy()
 		original_pivot = context.tool_settings.transform_pivot_point
-		
-		# Track names of each created object
-		separated_collection = []
-		
-		# Loop through each grid space
-		for x in range(countX):
-			# Define min/max for X
-			min_x = startX + (x * sizeX)
-			max_x = min_x + sizeX
-			loc_x = (max_x + min_x) / 2
-			if bounds:
-				if x == 0:
-					min_x = float('-inf')
-				elif x == countX-1:
-					max_x = float('inf')
+		original_select_mode = tuple(context.tool_settings.mesh_select_mode)
+		created = []
+		tile_attribute_name = None
+		completed = False
+		try:
+			# Keep only the source selected so the separation result is unambiguous.
+			for obj in original_selection:
+				obj.select_set(False)
+			mesh_object.select_set(True)
+			context.view_layer.objects.active = mesh_object
+			context.tool_settings.mesh_select_mode = (False, False, True)
+			bpy.ops.object.mode_set(mode='EDIT')
+			bpy.ops.mesh.select_all(action='DESELECT')
+			bpy.ops.object.mode_set(mode='OBJECT')
+			bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 			
-			for y in range(countY):
-				# Define min/max for Y
-				min_y = startY + (y * sizeY)
-				max_y = min_y + sizeY
-				loc_y = (max_y + min_y) / 2
-				if bounds:
-					if y == 0:
-						min_y = float('-inf')
-					elif y == countY-1:
-						max_y = float('inf')
-				
-				# Prevent out-of-range errors (seems like the attribute indices aren't updated after splitting geometry)
-				mesh_object.data.update()
-				
-				# Re-get the mesh data to ensure everything is up-to-date
-				mesh_data = mesh_object.data
-				
-				# Get attribute data if needed
-				if segment == "AVERAGE":
-					island_info = "island_mean"
-				elif segment == "WEIGHTED":
-					island_info = "island_weighted"
+			# Calculate island centers once before assigning faces to tiles.
+			if segment != "POLY":
+				group = store_island_attributes_node_group()
+				mod_name = None
+				try:
+					mod = mesh_object.modifiers.new(name="meshkit_store_island_attributes_temp", type='NODES')
+					mod_name = mod.name
+					mod.node_group = group
+					if bpy.ops.object.modifier_apply(modifier=mod_name) != {'FINISHED'}:
+						raise RuntimeError("Could not calculate mesh island positions")
+				finally:
+					if mod_name:
+						remaining_mod = mesh_object.modifiers.get(mod_name)
+						if remaining_mod is not None:
+							mesh_object.modifiers.remove(remaining_mod)
+					if group.users == 0:
+						bpy.data.node_groups.remove(group)
+			
+			mesh_data = mesh_object.data
+			island_name = {"AVERAGE": "island_mean", "WEIGHTED": "island_weighted"}.get(segment)
+			island_attr = mesh_data.attributes.get(island_name) if island_name else None
+			if island_name and island_attr is None:
+				raise RuntimeError(f"Missing calculated attribute: {island_name}")
+			
+			# A face is assigned once. Interior boundary faces go to the lower tile.
+			x_edges = [startX + sizeX * i for i in range(1, countX)]
+			y_edges = [startY + sizeY * i for i in range(1, countY)]
+			tile_attr = mesh_data.attributes.new(name="meshkit_segment_tile_temp", type='INT', domain='FACE')
+			tile_attribute_name = tile_attr.name
+			tile_counts = [0] * (countX * countY)
+			for polygon in mesh_data.polygons:
+				if island_attr is not None:
+					pos = island_attr.data[polygon.index].vector
 				else:
-					island_info = False
-				
-				# Create tile name
-				tile_name = mesh_object.name + "-Tile-" + str(x) + "-" + str(y)
-				
-				# Count how many polygons have been selected
-				count = 0
-				
-				# Select polygons within the specified XYZ area
-				for polygon in mesh_data.polygons:
-					if island_info:
-						# Get precalculated island position
-						element_position = mesh_data.attributes[island_info].data[polygon.index].vector
-					else:
-						# Find average vertex location of individual polygon
-						element_position = Vector((0, 0, 0))
-						for vertice_index in polygon.vertices:
-							element_position += mesh_data.vertices[vertice_index].co
-						element_position /= len(polygon.vertices)
-					
-					# Check element position against min/max
-					if min_x <= element_position.x <= max_x and min_y <= element_position.y <= max_y:
-						polygon.select = True
-						count += 1
-				
-				# Only create a new segment if there are 1 or more polygons selected
-				if count > 0:
-					# Separate selected polygons into a new object
-					context.view_layer.objects.active = mesh_object
-					mesh_object.select_set(True)
+					pos = sum((mesh_data.vertices[i].co for i in polygon.vertices), Vector()) / len(polygon.vertices)
+				if not bounds and (pos.x < startX or pos.x > startX + countX * sizeX or pos.y < startY or pos.y > startY + countY * sizeY):
+					tile_attr.data[polygon.index].value = -1
+					continue
+				x = bisect_left(x_edges, pos.x)
+				y = bisect_left(y_edges, pos.y)
+				tile = x * countY + y
+				tile_attr.data[polygon.index].value = tile
+				tile_counts[tile] += 1
+			
+			source_name = mesh_object.name
+			for x in range(countX):
+				for y in range(countY):
+					tile = x * countY + y
+					if tile_counts[tile] == 0:
+						continue
+					before = {obj.as_pointer() for obj in context.selected_objects}
 					bpy.ops.object.mode_set(mode='EDIT')
-					bpy.ops.mesh.separate(type='SELECTED')
-					bpy.ops.object.mode_set(mode='OBJECT')
-					
-					# Rename the separated object and mesh
-					separated_object = context.selected_objects[1]
+					try:
+						bm = bmesh.from_edit_mesh(mesh_object.data)
+						layer = bm.faces.layers.int.get(tile_attribute_name)
+						if layer is None:
+							raise RuntimeError("Tile assignment was lost during separation")
+						bpy.ops.mesh.select_all(action='DESELECT')
+						for face in bm.faces:
+							if face[layer] == tile:
+								face.select_set(True)
+						bmesh.update_edit_mesh(mesh_object.data)
+						if bpy.ops.mesh.separate(type='SELECTED') != {'FINISHED'}:
+							raise RuntimeError(f"Could not separate tile {x}, {y}")
+					finally:
+						bpy.ops.object.mode_set(mode='OBJECT')
+					new_objects = [obj for obj in context.selected_objects if obj.as_pointer() not in before]
+					if len(new_objects) != 1:
+						raise RuntimeError(f"Expected one new object for tile {x}, {y}; found {len(new_objects)}")
+					separated_object = new_objects[0]
+					created.append(separated_object)
+					tile_name = f"{source_name}-Tile-{x}-{y}"
 					separated_object.name = tile_name
-					separated_mesh = separated_object.data
-					separated_mesh.name = tile_name
+					separated_object.data.name = tile_name
 					separated_object.select_set(False)
-					separated_collection.append(tile_name)
 					
-					# Apply transforms, set the origin, and set the position of the separated object
 					with context.temp_override(
 							active_object=separated_object,
 							editable_objects=[separated_object],
@@ -157,9 +146,10 @@ class MESHKIT_OT_segment_mesh(bpy.types.Operator):
 							selectable_objects=[separated_object],
 							selected_editable_objects=[separated_object],
 							selected_objects=[separated_object]):
-						
 						if origin == "TILE":
-							context.scene.cursor.matrix = Matrix(((1.0, 0.0, 0.0, loc_x),(0.0, 1.0, 0.0, loc_y),(-0.0, 0.0, 1.0, 0.0),(0.0, 0.0, 0.0, 1.0)))
+							loc_x = startX + (x + 0.5) * sizeX
+							loc_y = startY + (y + 0.5) * sizeY
+							context.scene.cursor.matrix = Matrix.Translation((loc_x, loc_y, 0.0))
 							bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
 						elif origin == "BOX":
 							context.tool_settings.transform_pivot_point = "BOUNDING_BOX_CENTER"
@@ -171,22 +161,39 @@ class MESHKIT_OT_segment_mesh(bpy.types.Operator):
 							bpy.ops.object.origin_set(type='ORIGIN_CENTER_OF_MASS')
 						elif origin == "VOLUME":
 							bpy.ops.object.origin_set(type='ORIGIN_CENTER_OF_VOLUME')
-		
-		# Select all newly created segments
-		for name in separated_collection:
-			bpy.data.objects[name].select_set(True)
-		
-		# If no elements remain in the original source, remove it and set the first tile to active
-		if len(mesh_object.data.vertices) == 0:
-			bpy.data.meshes.remove(mesh_object.data)
-			context.view_layer.objects.active = bpy.data.objects[separated_collection[0]]
-		
-		# Restore original 3D cursor position and pivot point
-		context.scene.cursor.matrix = original_cursor
-		context.tool_settings.transform_pivot_point = original_pivot
-		
-		# Done
-		return {'FINISHED'}
+			
+			for obj in (mesh_object, *created):
+				attr = obj.data.attributes.get(tile_attribute_name)
+				if attr is not None:
+					obj.data.attributes.remove(attr)
+			tile_attribute_name = None
+			for obj in created:
+				obj.select_set(True)
+			if len(mesh_object.data.vertices) == 0 and created:
+				orphan_mesh = mesh_object.data
+				bpy.data.objects.remove(mesh_object, do_unlink=True)
+				if orphan_mesh.users == 0:
+					bpy.data.meshes.remove(orphan_mesh)
+				context.view_layer.objects.active = created[0]
+			completed = True
+			return {'FINISHED'}
+		finally:
+			if tile_attribute_name is not None:
+				for obj in (mesh_object, *created):
+					attr = obj.data.attributes.get(tile_attribute_name)
+					if attr is not None:
+						obj.data.attributes.remove(attr)
+			context.scene.cursor.matrix = original_cursor
+			context.tool_settings.transform_pivot_point = original_pivot
+			context.tool_settings.mesh_select_mode = original_select_mode
+			if not completed:
+				for obj in context.selected_objects:
+					obj.select_set(False)
+				for obj in original_selection:
+					obj.select_set(True)
+				context.view_layer.objects.active = original_active
+				if original_mode != 'OBJECT':
+					bpy.ops.object.mode_set(mode=original_mode)
 
 
 
@@ -197,20 +204,17 @@ def store_island_attributes_node_group():
 	#initialize store_island_attributes nodes
 	#store_island_attributes outputs
 	#output Geometry
-	# Blender 4.0+ unified node-group sockets under tree.interface (the old
-	# tree.outputs/tree.inputs collections were removed). Requires Blender >= 4.0.
+	# Geometry sockets use the node-group interface.
 	geo_out = store_island_attributes.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
 	geo_out.attribute_domain = 'POINT'
-
-
+	
 	#node Group Output
 	group_output = store_island_attributes.nodes.new("NodeGroupOutput")
-
+	
 	#store_island_attributes inputs
 	#input Geometry
 	geo_in = store_island_attributes.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
 	geo_in.attribute_domain = 'POINT'
-	
 	
 	#node Group Input
 	group_input = store_island_attributes.nodes.new("NodeGroupInput")
@@ -229,26 +233,26 @@ def store_island_attributes_node_group():
 	accumulate_field.data_type = 'FLOAT_VECTOR'
 	accumulate_field.domain = 'POINT'
 	# Value is driven by the Position link below; Group ID by Island Index.
-
+	
 	#node Accumulate Field.001
 	accumulate_field_001 = store_island_attributes.nodes.new("GeometryNodeAccumulateField")
 	accumulate_field_001.data_type = 'INT'
 	accumulate_field_001.domain = 'POINT'
 	# Per-island point count: accumulate a constant 1, grouped by Island Index.
 	accumulate_field_001.inputs["Value"].default_value = 1
-
+	
 	#node Accumulate Field.002
 	accumulate_field_002 = store_island_attributes.nodes.new("GeometryNodeAccumulateField")
 	accumulate_field_002.data_type = 'FLOAT_VECTOR'
 	accumulate_field_002.domain = 'FACE'
 	# Value is driven by the area-weighted position link below.
-
+	
 	#node Accumulate Field.003
 	accumulate_field_003 = store_island_attributes.nodes.new("GeometryNodeAccumulateField")
 	accumulate_field_003.data_type = 'FLOAT'
 	accumulate_field_003.domain = 'FACE'
 	# Value is driven by the Face Area link below.
-
+	
 	#node Vector Math
 	vector_math = store_island_attributes.nodes.new("ShaderNodeVectorMath")
 	vector_math.operation = 'DIVIDE'
@@ -282,7 +286,7 @@ def store_island_attributes_node_group():
 	#Name
 	store_named_attribute.inputs["Name"].default_value = "island_index"
 	# Value (Int) is driven by the Island Index link below.
-
+	
 	#node Store Named Attribute.002
 	store_named_attribute_002 = store_island_attributes.nodes.new("GeometryNodeStoreNamedAttribute")
 	store_named_attribute_002.data_type = 'FLOAT_VECTOR'
@@ -292,7 +296,7 @@ def store_island_attributes_node_group():
 	#Name
 	store_named_attribute_002.inputs["Name"].default_value = "island_mean"
 	# Value (Vector) is driven by the Vector Math link below.
-
+	
 	#node Store Named Attribute.003
 	store_named_attribute_003 = store_island_attributes.nodes.new("GeometryNodeStoreNamedAttribute")
 	store_named_attribute_003.data_type = 'FLOAT_VECTOR'
@@ -302,8 +306,7 @@ def store_island_attributes_node_group():
 	#Name
 	store_named_attribute_003.inputs["Name"].default_value = "island_weighted"
 	# Value (Vector) is driven by the Vector Math link below.
-
-
+	
 	#Set locations
 	group_output.location = (0.0, 0.0)
 	group_input.location = (-720.0, 0.0)
@@ -391,7 +394,7 @@ def meshkit_segment_mesh_preview(self, context):
 		bpy.data.meshes.remove(bpy.data.meshes[mesh_name])
 	
 	settings = context.scene.meshkit_settings
-
+	
 	# Stop now if the preview mesh is disabled
 	if not settings.segment_mesh_show_preview:
 		# Done
@@ -427,7 +430,7 @@ def meshkit_segment_mesh_preview(self, context):
 	context.object.modifiers["Wireframe"].thickness = float(max(sizeX, sizeY)) * 0.05
 #	bpy.ops.object.modifier_apply()
 	context.object.hide_render = True
-		
+	
 	# Rename object and mesh data block
 	context.active_object.name = mesh_name
 	context.active_object.data.name = mesh_name
@@ -459,11 +462,11 @@ class MESHKIT_PT_segment_mesh(bpy.types.Panel):
 	bl_label = "Segment Mesh"
 	bl_idname = "MESHKIT_PT_segment_mesh"
 	category_preference = "segment_mesh_category"
-
+	
 	@classmethod
 	def poll(cls, context):
 		return True
-			
+	
 	def draw(self, context):
 		try:
 			settings = context.scene.meshkit_settings
@@ -487,9 +490,9 @@ class MESHKIT_PT_segment_mesh(bpy.types.Panel):
 			col.prop(settings, 'segment_mesh_tile_segment')
 			col.prop(settings, 'segment_mesh_tile_origin')
 			layout.prop(settings, 'segment_mesh_show_preview')
-						
-			layout.operator(MESHKIT_OT_segment_mesh.bl_idname, text = button_title, icon = button_icon)
 			
+			layout.operator(MESHKIT_OT_segment_mesh.bl_idname, text = button_title, icon = button_icon)
+		
 		except Exception as exc:
 			print(str(exc) + " | Error in Mesh Kit Segment Mesh panel")
 
@@ -505,15 +508,11 @@ classes = (
 # Registered from the tab category set in the extension preferences
 panels = [MESHKIT_PT_segment_mesh]
 
-
-
 def register():
 	for cls in classes:
 		bpy.utils.register_class(cls)
 	# Register panels
 	utility_panel.register_panels(panels)
-
-
 
 def unregister():
 	# Unregister panels

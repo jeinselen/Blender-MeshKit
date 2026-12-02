@@ -200,40 +200,18 @@ def _curves_target_indices(curves, domain):
 
 
 def _curves_position_local(curves, domain, idx, pos_attr):
-	"""Local-space position of a curves element (point or curve center).
-
-	The per-curve range API has had name churn across Blender versions;
-	probe known variants and fall back to a `points` collection if exposed.
-	"""
+	"""Local-space position of a curves element (point or curve center)."""
 	if domain == "POINT":
 		return Vector(pos_attr.data[idx].vector)
 	# CURVE: average of the curve's points.
 	curve = curves.curves[idx]
-	start = getattr(curve, "first_point_index", None)
-	if start is None:
-		start = getattr(curve, "points_first", None)
-	count = getattr(curve, "points_length", None)
-	if count is None:
-		count = getattr(curve, "points_num", None)
-	if start is not None and count and count > 0:
-		acc = Vector((0.0, 0.0, 0.0))
-		for j in range(start, start + count):
-			acc += Vector(pos_attr.data[j].vector)
-		return acc / count
-	# Final fallback: per-curve points collection, if exposed.
-	pts = getattr(curve, "points", None)
-	if pts:
-		acc = Vector((0.0, 0.0, 0.0))
-		n = 0
-		for p in pts:
-			pos = getattr(p, "position", None) or getattr(p, "co", None)
-			if pos is None:
-				continue
-			acc += Vector(pos)
-			n += 1
-		if n > 0:
-			return acc / n
-	return Vector((0.0, 0.0, 0.0))
+	count = curve.points_length
+	if count == 0:
+		return Vector((0.0, 0.0, 0.0))
+	acc = Vector((0.0, 0.0, 0.0))
+	for j in range(curve.first_point_index, curve.first_point_index + count):
+		acc += Vector(pos_attr.data[j].vector)
+	return acc / count
 
 
 # ------------------------------------------------------------------------
@@ -487,10 +465,7 @@ def _apply_gradient_curves(obj, curves, attr, value_a, value_b, pa, dir_norm, le
 	mat = obj.matrix_world
 
 	for i in _curves_target_indices(curves, attr.domain):
-		try:
-			p_local = _curves_position_local(curves, attr.domain, i, pos_attr)
-		except (AttributeError, IndexError):
-			continue
+		p_local = _curves_position_local(curves, attr.domain, i, pos_attr)
 		f = _interp(_gradient_t(mat @ p_local, pa, dir_norm, length), interp_mode)
 		setattr(attr.data[i], field, _lerp_typed(value_a, value_b, f, dt))
 

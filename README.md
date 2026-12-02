@@ -2,6 +2,8 @@
 
 ![3D render of an abstract M-shaped logo made up of blocks with some rounded corners in soft purple, text in the image reads Mesh Kit from the Mograph team at Launch by NTT DATA](images/MeshKit.jpg)
 
+Collection of mesh and UV creation and editing tools for Blender 5.2+
+
 ## Features:
 
 - ### Copy Paste
@@ -78,7 +80,7 @@
 
 ## Installation via Download:
 
-- Download the extension .zip file
+- Download the .zip file
 - Drag-and-drop the file into Blender
 
 These latter two methods will not connect to the centralised repository here on GitHub and updates will not be automatically available. If you don't need easy updates, don't want GitHub servers to be pinged when you start up Blender, or would just like to try some extensions without adding yet another repository to your Blender settings, this is the option for you.
