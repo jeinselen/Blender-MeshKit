@@ -6,24 +6,26 @@ from . import utility_panel
 ###########################################################################
 # Helper functions
 
+# Blender doesn't copy the strings returned by a dynamic enum callback, so the list must stay referenced here or labels garble (or Blender crashes)
+uv_map_enum_items = []
+
 def get_uv_map_items(self, context):
 	# Reads UV map names from the evaluated mesh (including Geometry Nodes output)
 	# of the active object, so dynamically generated UV maps are available even
 	# when the source mesh itself has none.
+	# This runs on every redraw, so it only reads names from the already-evaluated data (no mesh conversion)
+	global uv_map_enum_items
 	items = []
 	obj = context.active_object
 	if obj and obj.type == 'MESH':
-		depsgraph = context.evaluated_depsgraph_get()
-		obj_eval = obj.evaluated_get(depsgraph)
-		try:
-			mesh_eval = obj_eval.to_mesh(preserve_all_data_layers=True, depsgraph=depsgraph)
+		mesh_eval = obj.evaluated_get(context.evaluated_depsgraph_get()).data
+		if mesh_eval is not None and hasattr(mesh_eval, "uv_layers"):
 			for index, uv_layer in enumerate(mesh_eval.uv_layers):
 				items.append((uv_layer.name, uv_layer.name, "", index))
-		finally:
-			obj_eval.to_mesh_clear()
 	if not items:
 		items.append(('NONE', "No UV Maps", "Active object has no UV maps available to convert"))
-	return items
+	uv_map_enum_items = items
+	return uv_map_enum_items
 
 
 def build_uv_mesh(obj, context, uv_name, weld_distance):

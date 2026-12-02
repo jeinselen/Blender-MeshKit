@@ -1,12 +1,27 @@
 import bpy
+from mathutils import Matrix
 
 from . import utility_panel
 
 ###########################################################################
+# Helper functions
+
+def has_selected_geometry(obj):
+	# Checks for selected geometry on an object in Edit Mode
+	if obj.type == 'MESH':
+		return obj.data.total_vert_sel > 0
+	for spline in obj.data.splines:
+		if any(point.select for point in spline.points):
+			return True
+		if any(point.select_control_point or point.select_left_handle or point.select_right_handle for point in spline.bezier_points):
+			return True
+	return False
+
+###########################################################################
 # Main classes
 
-class MESHKIT_OT_copy(bpy.types.Operator):
-	bl_idname = 'meshkit.copy'
+class MESHKIT_OT_mesh_clipboard_copy(bpy.types.Operator):
+	bl_idname = 'meshkit.mesh_clipboard_copy'
 	bl_label = 'Cut/Copy Geometry'
 	bl_description = "Cuts or copies selected geometry from the active object"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -22,6 +37,14 @@ class MESHKIT_OT_copy(bpy.types.Operator):
 		)
 	
 	def execute(self, context):
+		# Get the current active object
+		active_object = context.active_object
+		
+		# Stop before changing anything if there is no geometry selected
+		if not has_selected_geometry(active_object):
+			self.report({'ERROR'}, 'Nothing selected to ' + ('copy' if self.copy else 'cut'))
+			return {'CANCELLED'}
+		
 		# Switch to object mode to ensure modified object selections are recognised in edit mode
 		# Toggling between object/edit is also required for Blender to recognise geometry selection changes (why is this a thing)
 		bpy.ops.object.mode_set(mode='OBJECT')
@@ -29,9 +52,6 @@ class MESHKIT_OT_copy(bpy.types.Operator):
 		# Save the current object selection
 		# To prevent weirdness, only cut/copy geometry from the active object
 		selected_objects = [obj for obj in context.selected_objects]
-		
-		# Get the current active object
-		active_object = context.active_object
 				
 		# Select only the active object
 		for obj in context.selected_objects:
@@ -44,6 +64,10 @@ class MESHKIT_OT_copy(bpy.types.Operator):
 		# Split the selected geometry into a new object
 		# If copy is enabled, preserve selection state and duplicate the selection first
 		original_selection = []
+		
+		# Track existing objects so the separated object can be identified afterwards
+		objects_before = {obj.as_pointer() for obj in bpy.data.objects}
+		
 		if active_object.type == 'MESH':
 			if self.copy:
 				# Vertex selection mode
@@ -59,22 +83,34 @@ class MESHKIT_OT_copy(bpy.types.Operator):
 				# Duplicate selection
 				bpy.ops.mesh.duplicate()
 			# Separate selection
-			bpy.ops.mesh.separate(type='SELECTED')
+			try:
+				bpy.ops.mesh.separate(type='SELECTED')
+			except RuntimeError as exc:
+				self.report({'ERROR'}, 'Could not separate geometry: ' + str(exc).strip())
+				return {'CANCELLED'}
 		else:
 			if self.copy:
-				# Get each curve or surface spline
-				for s_i, s in enumerate(active_object.data.splines):
-					temp_array = []
-					# Get each point in the curve or surface spline
-					for p_i, p in enumerate(active_object.data.splines[s_i].points):
-						# Save point select status to temporary array
-						temp_array.append(active_object.data.splines[s_i].points[p_i].select)
-					# Append temporary array to the main array
-					original_selection.append(temp_array)
+				# Get each curve or surface spline (Bezier splines use bezier_points, all other types use points)
+				for spline in active_object.data.splines:
+					original_selection.append((
+						[p.select for p in spline.points],
+						[(p.select_control_point, p.select_left_handle, p.select_right_handle) for p in spline.bezier_points]
+					))
 				# Duplicate selection
 				bpy.ops.curve.duplicate() # bpy.ops.curve.duplicate_move()
 			# Separate selection
-			bpy.ops.curve.separate()
+			try:
+				bpy.ops.curve.separate()
+			except RuntimeError as exc:
+				self.report({'ERROR'}, 'Could not separate geometry: ' + str(exc).strip())
+				return {'CANCELLED'}
+		
+		# The separated object is the only object that didn't exist before; anything else means the clipboard can't be trusted, so the active object is never touched
+		new_objects = [obj for obj in bpy.data.objects if obj.as_pointer() not in objects_before]
+		if len(new_objects) != 1:
+			self.report({'ERROR'}, 'Expected one separated object but found ' + str(len(new_objects)) + ', clipboard unchanged')
+			return {'CANCELLED'}
+		temp_object = new_objects[0]
 		
 		# Restore the original selection
 		if len(original_selection) > 0:
@@ -98,13 +134,15 @@ class MESHKIT_OT_copy(bpy.types.Operator):
 				# Switch back to edit mode
 				bpy.ops.object.mode_set(mode='EDIT')
 			else:
-				for spline_i, s in enumerate(active_object.data.splines):
-					for point_i, p in enumerate(s.points):
-						p.select = original_selection[spline_i][point_i]
+				for spline, (point_states, bezier_states) in zip(active_object.data.splines, original_selection):
+					for p, state in zip(spline.points, point_states):
+						p.select = state
+					for p, (control, left, right) in zip(spline.bezier_points, bezier_states):
+						p.select_control_point = control
+						p.select_left_handle = left
+						p.select_right_handle = right
 		
-		# Get the newly created object and data block reference
-		# This seems potentially brittle; assumes separated object always shows up as last selected object
-		temp_object = context.selected_objects[len(context.selected_objects)-1]
+		# Rename the separated object and get its data block reference
 		temp_object.name = 'meshkit_clipboard_temp'
 		data_block = temp_object.data
 		
@@ -140,8 +178,8 @@ class MESHKIT_OT_copy(bpy.types.Operator):
 #		print('element(s) copied')
 		return {'FINISHED'}
 
-class MESHKIT_OT_paste(bpy.types.Operator):
-	bl_idname = 'meshkit.paste'
+class MESHKIT_OT_mesh_clipboard_paste(bpy.types.Operator):
+	bl_idname = 'meshkit.mesh_clipboard_paste'
 	bl_label = 'Paste Geometry'
 	bl_description = "Pastes geometry to the active object"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -188,21 +226,6 @@ class MESHKIT_OT_paste(bpy.types.Operator):
 		# Switch to object mode for joining
 		bpy.ops.object.mode_set(mode='OBJECT')
 		
-		# Count total elements before joining (assuming Blender always joins the new geometry at the end of the index)
-		element_count = 0
-		if active_object.type == 'MESH':
-			# Vertex selection mode
-			if context.tool_settings.mesh_select_mode[0]:
-				element_count = len(active_object.data.vertices)
-			# Edge selection mode
-			elif context.tool_settings.mesh_select_mode[1]:
-				element_count = len(active_object.data.edges)
-			# Face selection mode
-			elif context.tool_settings.mesh_select_mode[2]:
-				element_count = len(active_object.data.polygons)
-		else:
-			element_count = len(active_object.data.splines)
-		
 		# Source clipboard name (we've already checked that it exists)
 		clipboard_name = 'meshkit_clipboard_' + active_object.type.lower()
 		
@@ -215,10 +238,11 @@ class MESHKIT_OT_paste(bpy.types.Operator):
 		# Link the new object to the scene
 		context.scene.collection.objects.link(pasted_object)
 		
-		# Set the object's location, rotation, and scale to match the active object
-		pasted_object.location = active_object.location
-		pasted_object.rotation_euler = active_object.rotation_euler
-		pasted_object.scale = active_object.scale
+		# Clipboard geometry is pasted in the active object's local space, so the temporary object's world matrix must match exactly
+		# Parenting with identity transforms covers parents, delta transforms, any rotation mode, and shear that loc/rot/scale can't represent
+		pasted_object.parent = active_object
+		pasted_object.matrix_parent_inverse = Matrix.Identity(4)
+		pasted_object.matrix_basis = Matrix.Identity(4)
 		
 		# Select the new object
 		pasted_object.select_set(True)
@@ -262,16 +286,16 @@ class MESHKIT_OT_paste(bpy.types.Operator):
 ###########################################################################
 # UI rendering class
 
-class MESHKIT_PT_copy_paste_geometry(bpy.types.Panel):
+class MESHKIT_PT_mesh_clipboard(bpy.types.Panel):
 	"""Cut, copy, and paste geometry"""
-	bl_idname = 'MESHKIT_PT_copy_paste_geometry'
+	bl_idname = 'MESHKIT_PT_mesh_clipboard'
 	bl_label = 'Copy Paste Geometry'
 	bl_space_type = 'VIEW_3D'
 	bl_region_type = 'UI'
 	bl_category = "Launch"
 	bl_order = 39
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "copy_paste_category"
+	category_preference = "mesh_clipboard_category"
 
 	@classmethod
 	def poll(cls, context):
@@ -283,11 +307,11 @@ class MESHKIT_PT_copy_paste_geometry(bpy.types.Panel):
 			layout.use_property_decorate = False # No animation
 			
 			row = layout.row(align = True)
-			button_cut = row.operator(MESHKIT_OT_copy.bl_idname, text = 'Cut')
+			button_cut = row.operator(MESHKIT_OT_mesh_clipboard_copy.bl_idname, text = 'Cut')
 			button_cut.copy = False
-			button_copy = row.operator(MESHKIT_OT_copy.bl_idname, text = 'Copy')
+			button_copy = row.operator(MESHKIT_OT_mesh_clipboard_copy.bl_idname, text = 'Copy')
 			button_copy.copy = True
-			button_paste = row.operator(MESHKIT_OT_paste.bl_idname, text = 'Paste')
+			button_paste = row.operator(MESHKIT_OT_mesh_clipboard_paste.bl_idname, text = 'Paste')
 			
 			# Check for existing temporary objects and display the results
 			box = layout.box()
@@ -310,12 +334,12 @@ class MESHKIT_PT_copy_paste_geometry(bpy.types.Panel):
 # Registration
 
 classes = (
-	MESHKIT_OT_copy,
-	MESHKIT_OT_paste,
+	MESHKIT_OT_mesh_clipboard_copy,
+	MESHKIT_OT_mesh_clipboard_paste,
 )
 
 # Registered from the tab category set in the extension preferences
-panels = [MESHKIT_PT_copy_paste_geometry]
+panels = [MESHKIT_PT_mesh_clipboard]
 
 keymaps = []
 
@@ -333,36 +357,36 @@ def register():
 	if kc:
 		# Cut Windows
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'X', 'PRESS', ctrl=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_mesh_clipboard_copy.bl_idname, 'X', 'PRESS', ctrl=True)
 		kmi.properties.copy = False
 		keymaps.append((km, kmi))
 
 		# Cut MacOS
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'X', 'PRESS', oskey=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_mesh_clipboard_copy.bl_idname, 'X', 'PRESS', oskey=True)
 		kmi.properties.copy = False
 		keymaps.append((km, kmi))
 
 		# Copy Windows
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'C', 'PRESS', ctrl=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_mesh_clipboard_copy.bl_idname, 'C', 'PRESS', ctrl=True)
 		kmi.properties.copy = True
 		keymaps.append((km, kmi))
 
 		# Copy MacOS
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MESHKIT_OT_copy.bl_idname, 'C', 'PRESS', oskey=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_mesh_clipboard_copy.bl_idname, 'C', 'PRESS', oskey=True)
 		kmi.properties.copy = True
 		keymaps.append((km, kmi))
 
 		# Paste Windows
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MESHKIT_OT_paste.bl_idname, 'V', 'PRESS', ctrl=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_mesh_clipboard_paste.bl_idname, 'V', 'PRESS', ctrl=True)
 		keymaps.append((km, kmi))
 
 		# Paste MacOS
 		km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
-		kmi = km.keymap_items.new(MESHKIT_OT_paste.bl_idname, 'V', 'PRESS', oskey=True)
+		kmi = km.keymap_items.new(MESHKIT_OT_mesh_clipboard_paste.bl_idname, 'V', 'PRESS', oskey=True)
 		keymaps.append((km, kmi))
 
 

@@ -1,21 +1,29 @@
 import bpy
+import numpy as np
 
 from . import utility_panel
 from .utility_mode import restore_mode
+from .utility_shape_keys import translate_all
 
 
 # ---- Helpers -----------------------------------------------------------------
 
 def get_bbox_min_max(obj):
 	"""
-	Returns (min_x, max_x, min_y, max_y, min_z, max_z) from the object's local-space bounding box.
-	Uses obj.bound_box which is already axis-aligned in local space.
+	Returns (min_x, max_x, min_y, max_y, min_z, max_z) from the object's local-space mesh vertices, or None for an empty mesh.
+	obj.bound_box isn't used because it includes modifiers, while only the base vertices are moved.
 	"""
-	bb = obj.bound_box
-	bbx = [v[0] for v in bb]
-	bby = [v[1] for v in bb]
-	bbz = [v[2] for v in bb]
-	return min(bbx), max(bbx), min(bby), max(bby), min(bbz), max(bbz)
+	if obj.mode == 'EDIT':
+		obj.update_from_editmode()
+	vertices = obj.data.vertices
+	if not vertices:
+		return None
+	coords = np.empty(len(vertices) * 3, dtype=np.float64)
+	vertices.foreach_get("co", coords)
+	coords = coords.reshape(-1, 3)
+	low = coords.min(axis=0)
+	high = coords.max(axis=0)
+	return float(low[0]), float(high[0]), float(low[1]), float(high[1]), float(low[2]), float(high[2])
 
 
 def compute_offsets(min_x, max_x, min_y, max_y, min_z, max_z, align_x, align_y, align_z):
@@ -69,12 +77,8 @@ def translate_mesh_local(context, obj, dx, dy, dz):
 		bpy.ops.object.mode_set(mode='OBJECT')
 	
 	try:
-		# Shift all verts
-		verts = obj.data.vertices
-		for v in verts:
-			v.co.x += dx
-			v.co.y += dy
-			v.co.z += dz
+		# Shift all verts and every shape key (otherwise edits are reverted from the Basis key)
+		translate_all(obj, (dx, dy, dz))
 		
 		# Update depsgraph/viewports
 		obj.data.update()
@@ -113,7 +117,11 @@ class MESHKIT_OT_mesh_align_origin(bpy.types.Operator):
 			return {'CANCELLED'}
 		
 		# Get bounding box
-		min_x, max_x, min_y, max_y, min_z, max_z = get_bbox_min_max(obj)
+		bounds = get_bbox_min_max(obj)
+		if bounds is None:
+			self.report({'WARNING'}, "Active mesh has no vertices.")
+			return {'CANCELLED'}
+		min_x, max_x, min_y, max_y, min_z, max_z = bounds
 		
 		# Compute offsets
 		dx, dy, dz = compute_offsets(

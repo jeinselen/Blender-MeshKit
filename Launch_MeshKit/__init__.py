@@ -2,12 +2,12 @@ import bpy
 import os
 
 # Local imports
-from . import copy_paste
+from . import mesh_clipboard
 from . import mesh_align
-from . import planar_uv
+from . import uv_planar
 from . import point_array
 from . import radial_offset
-from . import segment_mesh
+from . import mesh_segment
 from . import edit_attribute
 from . import image_mesh
 from . import utility_migration
@@ -25,14 +25,14 @@ class MESHKIT_AP_preferences(bpy.types.AddonPreferences):
 	
 	########## Copy Paste ##########
 	
-	def update_copy_paste_category(self, context):
-		utility_panel.register_panels(copy_paste.panels, context)
+	def update_mesh_clipboard_category(self, context):
+		utility_panel.register_panels(mesh_clipboard.panels, context)
 	
-	copy_paste_category: bpy.props.StringProperty(
+	mesh_clipboard_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_copy_paste_category)
+		update=update_mesh_clipboard_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Mesh Align ##########
@@ -61,15 +61,15 @@ class MESHKIT_AP_preferences(bpy.types.AddonPreferences):
 	
 	########## Planar UV ##########
 	
-	def update_planar_uv_category(self, context):
+	def update_uv_planar_category(self, context):
 		# Includes the Advanced subpanel, which must follow its parent
-		utility_panel.register_panels(planar_uv.panels, context)
+		utility_panel.register_panels(uv_planar.panels, context)
 	
-	planar_uv_category: bpy.props.StringProperty(
+	uv_planar_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_planar_uv_category)
+		update=update_uv_planar_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Point Array ##########
@@ -98,14 +98,14 @@ class MESHKIT_AP_preferences(bpy.types.AddonPreferences):
 	
 	########## Segment Mesh ##########
 	
-	def update_segment_mesh_category(self, context):
-		utility_panel.register_panels(segment_mesh.panels, context)
+	def update_mesh_segment_category(self, context):
+		utility_panel.register_panels(mesh_segment.panels, context)
 	
-	segment_mesh_category: bpy.props.StringProperty(
+	mesh_segment_category: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_segment_mesh_category)
+		update=update_mesh_segment_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	########## Edit Attribute ##########
@@ -167,7 +167,7 @@ class MESHKIT_AP_preferences(bpy.types.AddonPreferences):
 		########## Copy Paste ##########
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Copy Paste", icon="PASTEDOWN") # COPYDOWN PASTEDOWN DUPLICATE
-		titlegrid.prop(self, "copy_paste_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "mesh_clipboard_category", text="", icon="VIEW3D")
 
 		########## Edit Attribute ##########
 		layout.separator(factor = 2.0)
@@ -191,7 +191,7 @@ class MESHKIT_AP_preferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Planar UV", icon="MOD_UVPROJECT") # UV UV_DATA GROUP_UVS MOD_UVPROJECT FACE_MAPS VIEW_ORTHO
-		titlegrid.prop(self, "planar_uv_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "uv_planar_category", text="", icon="VIEW3D")
 		
 		########## Point Array ##########
 		layout.separator(factor = 2.0)
@@ -209,7 +209,7 @@ class MESHKIT_AP_preferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Segment Mesh", icon="MESH_GRID") # MESH_GRID GRID VIEW_ORTHO
-		titlegrid.prop(self, "segment_mesh_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "mesh_segment_category", text="", icon="VIEW3D")
 		
 		########## UV to Mesh ##########
 		
@@ -313,44 +313,11 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 	)
 	########## Edit Attribute ##########
 	
-	def attribute_enum_items(self, context):
-		"""
-		Dynamic list of compatible attributes on the active mesh or curves object.
-
-		Includes:
-		- Mesh domains: POINT, EDGE, FACE.  Curves domains: POINT, CURVE.
-		- Data types: FLOAT, INT, BOOLEAN, FLOAT_VECTOR, FLOAT_COLOR, BYTE_COLOR.
-		"""
-		items = []
-
-		obj = getattr(context, "active_object", None) if context else None
-		if not obj:
-			return items
-		if obj.type == "MESH":
-			valid_domains = {"POINT", "EDGE", "FACE"}
-		elif obj.type == "CURVES":
-			valid_domains = {"POINT", "CURVE"}
-		else:
-			return items
-
-		valid_types = {"FLOAT", "INT", "BOOLEAN", "FLOAT_VECTOR", "FLOAT_COLOR", "BYTE_COLOR"}
-		for attr in obj.data.attributes:
-			if attr.domain not in valid_domains:
-				continue
-			if attr.data_type not in valid_types:
-				continue
-			# Skip internal attributes (".selection", ".sculpt_mask", etc.)
-			if attr.name.startswith("."):
-				continue
-			items.append((attr.name, attr.name, ""))
-
-		return items
-	
-	# Attribute selection
-	edit_attribute_name: bpy.props.EnumProperty(
+	# Attribute selection (stored by name and drawn with prop_search, so it always follows the attribute rather than a list position)
+	edit_attribute_name: bpy.props.StringProperty(
 		name="Attribute",
-		description="Existing mesh attribute to edit",
-		items=attribute_enum_items,
+		description="Existing mesh or curves attribute to edit",
+		default="",
 	)
 	
 	# Float data
@@ -486,7 +453,7 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 	
 	########## Planar UV ##########
 	
-	planar_uv_axis: bpy.props.EnumProperty(
+	uv_planar_axis: bpy.props.EnumProperty(
 		name='Axis',
 		description='Planar projection axis',
 		items=[
@@ -495,21 +462,22 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 			('Z', 'Z', 'Z axis projection')
 			],
 		default='X')
-	planar_uv_centre: bpy.props.FloatVectorProperty(
+	uv_planar_centre: bpy.props.FloatVectorProperty(
 		name="Centre",
 		description="Centre of the planar projection mapping area",
 		subtype="TRANSLATION",
 		default=[0.0, 0.0, 0.0],
 		step=1.25,
 		precision=3)
-	planar_uv_size: bpy.props.FloatVectorProperty(
+	uv_planar_size: bpy.props.FloatVectorProperty(
 		name="Size",
 		description="Size of the planar projection mapping area",
-		subtype="TRANSLATION",
+		subtype="XYZ_LENGTH",
 		default=[1.0, 1.0, 1.0],
 		step=1.25,
-		precision=3)
-	planar_uv_space: bpy.props.EnumProperty(
+		precision=3,
+		min=0.0001)
+	uv_planar_space: bpy.props.EnumProperty(
 		name='Space',
 		description='Planar projection coordinate space',
 		items=[
@@ -517,7 +485,7 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 			('W', 'World', 'Projection using world space')
 			],
 		default='L')
-	planar_uv_rotation: bpy.props.EnumProperty(
+	uv_planar_rotation: bpy.props.EnumProperty(
 		name='Rotation',
 		description='Planar projection axis',
 		items=[
@@ -527,7 +495,7 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 			('-YX', '270', '-YX orientation projection')
 			],
 		default='+XY')
-	planar_uv_flip: bpy.props.EnumProperty(
+	uv_planar_flip: bpy.props.EnumProperty(
 		name='Flip',
 		description='Planar projection axis',
 		items=[
@@ -535,7 +503,7 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 			('-1.0', 'Back', 'Projection from negative direction')
 			],
 		default='1.0')
-	planar_uv_align: bpy.props.EnumProperty(
+	uv_planar_align: bpy.props.EnumProperty(
 		name='Alignment',
 		description='UV map alignment',
 		items=[
@@ -870,7 +838,7 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 	
 	########## Segment Mesh ##########
 	
-	segment_mesh_tile_size: bpy.props.FloatVectorProperty(
+	mesh_segment_tile_size: bpy.props.FloatVectorProperty(
 		name='Size',
 		description='Size of each X/Y tile',
 		subtype='XYZ_LENGTH',
@@ -880,10 +848,10 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 		precision=2,
 		soft_min=1.0,
 		soft_max=1000.0,
-		min=0.0,
+		min=0.01,
 		max=10000.0,
-		update=segment_mesh.meshkit_segment_mesh_preview)
-	segment_mesh_tile_count: bpy.props.IntVectorProperty(
+		update=mesh_segment.meshkit_mesh_segment_preview)
+	mesh_segment_tile_count: bpy.props.IntVectorProperty(
 		name="Count",
 		description="Number of X/Y tiles",
 		subtype="XYZ",
@@ -894,8 +862,8 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 		soft_max=8,
 		min=1,
 		max=64,
-		update=segment_mesh.meshkit_segment_mesh_preview)
-	segment_mesh_tile_bounds: bpy.props.EnumProperty(
+		update=mesh_segment.meshkit_mesh_segment_preview)
+	mesh_segment_tile_bounds: bpy.props.EnumProperty(
 		name = 'Include',
 		description = 'Specify if geometry outside the tile area will be included in the nearest tile or not',
 		items = [
@@ -903,7 +871,7 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 			('OUT', 'Extend Edges', 'Includes content beyond the edges of the tile array, ensuring nothing is left out')
 			],
 		default = 'OUT')
-	segment_mesh_tile_segment: bpy.props.EnumProperty(
+	mesh_segment_tile_segment: bpy.props.EnumProperty(
 		name = 'Segment',
 		description = 'Segment mesh by individual polygons or connected mesh islands',
 		items = [
@@ -912,7 +880,7 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 			('WEIGHTED', 'Island Weighted', 'Segment mesh based on the weighted polygon positions of each contiguous island (maintains merged elements)')
 			],
 		default = 'WEIGHTED')
-	segment_mesh_tile_origin: bpy.props.EnumProperty(
+	mesh_segment_tile_origin: bpy.props.EnumProperty(
 		name = 'Origin',
 		description = 'Choose the desired origin for each tile',
 		items = [
@@ -924,11 +892,11 @@ class MESHKIT_PG_settings(bpy.types.PropertyGroup):
 			('VOLUME', 'Volume', 'Set each tile origin to the geometry volume')
 			],
 		default = 'TILE')
-	segment_mesh_show_preview: bpy.props.BoolProperty(
+	mesh_segment_show_preview: bpy.props.BoolProperty(
 		name="Preview",
 		description="Enable preview grid mesh",
 		default=False,
-		update=segment_mesh.meshkit_segment_mesh_preview)
+		update=mesh_segment.meshkit_mesh_segment_preview)
 	
 	
 	
@@ -1068,11 +1036,11 @@ def register():
 	utility_migration.register()
 
 	########## Register Components ##########
-	copy_paste.register()
-	planar_uv.register()
+	mesh_clipboard.register()
+	uv_planar.register()
 	point_array.register()
 	radial_offset.register()
-	segment_mesh.register()
+	mesh_segment.register()
 	edit_attribute.register()
 	image_mesh.register()
 	mesh_align.register()
@@ -1088,11 +1056,11 @@ def unregister():
 	image_mesh.unregister()
 	edit_attribute.unregister()
 	mesh_align.unregister()
-	segment_mesh.unregister()
+	mesh_segment.unregister()
 	radial_offset.unregister()
 	point_array.unregister()
-	planar_uv.unregister()
-	copy_paste.unregister()
+	uv_planar.unregister()
+	mesh_clipboard.unregister()
 
 	# Remove migration support
 	utility_migration.unregister()

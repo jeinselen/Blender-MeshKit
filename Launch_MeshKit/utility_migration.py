@@ -111,13 +111,13 @@ LEGACY_PROPERTIES = (
 
 # Old property name -> new property name
 RENAMED_PROPERTIES = {
-	'projection_axis': 'planar_uv_axis',
-	'projection_centre': 'planar_uv_centre',
-	'projection_size': 'planar_uv_size',
-	'projection_space': 'planar_uv_space',
-	'projection_rotation': 'planar_uv_rotation',
-	'projection_flip': 'planar_uv_flip',
-	'projection_align': 'planar_uv_align',
+	'projection_axis': 'uv_planar_axis',
+	'projection_centre': 'uv_planar_centre',
+	'projection_size': 'uv_planar_size',
+	'projection_space': 'uv_planar_space',
+	'projection_rotation': 'uv_planar_rotation',
+	'projection_flip': 'uv_planar_flip',
+	'projection_align': 'uv_planar_align',
 	'array_type': 'point_array_type',
 	'scale_random': 'point_array_scale_random',
 	'scale_minimum': 'point_array_scale_minimum',
@@ -155,12 +155,12 @@ RENAMED_PROPERTIES = {
 	'offset_position': 'radial_offset_position',
 	'offset_position_custom': 'radial_offset_position_custom',
 	'offset_distance': 'radial_offset_distance',
-	'tile_size': 'segment_mesh_tile_size',
-	'tile_count': 'segment_mesh_tile_count',
-	'tile_bounds': 'segment_mesh_tile_bounds',
-	'tile_segment': 'segment_mesh_tile_segment',
-	'tile_origin': 'segment_mesh_tile_origin',
-	'show_preview': 'segment_mesh_show_preview',
+	'tile_size': 'mesh_segment_tile_size',
+	'tile_count': 'mesh_segment_tile_count',
+	'tile_bounds': 'mesh_segment_tile_bounds',
+	'tile_segment': 'mesh_segment_tile_segment',
+	'tile_origin': 'mesh_segment_tile_origin',
+	'show_preview': 'mesh_segment_show_preview',
 	'vert_dimensions': 'vertex_quantize_dimensions',
 	'vert_uniform': 'vertex_quantize_uniform',
 	'vert_xyz': 'vertex_quantize_xyz',
@@ -185,10 +185,34 @@ RENAMED_DATABLOCKS = (
 	('curves', 'MeshKitClipboard-SURFACE', 'meshkit_clipboard_surface'),
 	('metaballs', 'MeshKitClipboard-META', 'meshkit_clipboard_meta'),
 	('objects', 'MeshKitClipboard-TEMP', 'meshkit_clipboard_temp'),
-	('objects', 'MeshKit-SegmentMeshPreview-TEMP', 'meshkit_segment_mesh_preview_temp'),
-	('meshes', 'MeshKit-SegmentMeshPreview-TEMP', 'meshkit_segment_mesh_preview_temp'),
+	('objects', 'MeshKit-SegmentMeshPreview-TEMP', 'meshkit_mesh_segment_preview_temp'),
+	('meshes', 'MeshKit-SegmentMeshPreview-TEMP', 'meshkit_mesh_segment_preview_temp'),
 	('node_groups', 'MeshKit-StoreIslandAttributes-TEMP', 'meshkit_store_island_attributes_temp'),
 )
+
+# Temporary datablocks from earlier 0.4.x releases that are regenerated on demand, so they are removed instead of renamed
+STALE_DATABLOCKS = (
+	('objects', 'meshkit_segment_mesh_preview_temp'),
+	('meshes', 'meshkit_segment_mesh_preview_temp'),
+)
+
+# Settings renamed after the meshkit_settings group was introduced (0.4.x): old name -> (new name, enum items by stored number or None)
+# These are no longer registered, so the old values are read as raw stored values
+RENAMED_CURRENT_SETTINGS = {
+	'planar_uv_axis': ('uv_planar_axis', ('X', 'Y', 'Z')),
+	'planar_uv_centre': ('uv_planar_centre', None),
+	'planar_uv_size': ('uv_planar_size', None),
+	'planar_uv_space': ('uv_planar_space', ('L', 'W')),
+	'planar_uv_rotation': ('uv_planar_rotation', ('+XY', '+YX', '-XY', '-YX')),
+	'planar_uv_flip': ('uv_planar_flip', ('1.0', '-1.0')),
+	'planar_uv_align': ('uv_planar_align', ('0.5', '0.0')),
+	'segment_mesh_tile_size': ('mesh_segment_tile_size', None),
+	'segment_mesh_tile_count': ('mesh_segment_tile_count', None),
+	'segment_mesh_tile_bounds': ('mesh_segment_tile_bounds', ('IN', 'OUT')),
+	'segment_mesh_tile_segment': ('mesh_segment_tile_segment', ('POLY', 'AVERAGE', 'WEIGHTED')),
+	'segment_mesh_tile_origin': ('mesh_segment_tile_origin', ('ZERO', 'TILE', 'BOX', 'MEDIAN', 'MASS', 'VOLUME')),
+	'segment_mesh_show_preview': ('mesh_segment_show_preview', None),
+}
 
 # Custom mesh property renames
 RENAMED_MESH_PROPERTIES = {
@@ -251,6 +275,9 @@ def convert_setting_value(definition, value):
 
 def migrate_scene_settings(scene):
 	"""Copy old scene settings to the new settings group, then clear the old values. Returns the number of values copied."""
+	# Linked (library) scenes can't be written to
+	if scene.library is not None:
+		return 0
 	settings = getattr(scene, SETTINGS_NAME, None)
 	if settings is None:
 		return 0
@@ -286,6 +313,27 @@ def migrate_scene_settings(scene):
 				except (TypeError, ValueError, KeyError, AttributeError) as e:
 					print(f"Mesh Kit migration: could not convert scene setting '{old_name}' ({e})")
 		del scene[LEGACY_SETTINGS_NAME]
+
+	# Values stored under property names from earlier 0.4.x releases
+	for old_name, (new_name, enum_items) in RENAMED_CURRENT_SETTINGS.items():
+		if old_name not in settings.keys():
+			continue
+		try:
+			value = settings[old_name]
+			if not settings.is_property_set(new_name):
+				if settings.bl_rna.properties[new_name].type == 'BOOLEAN':
+					value = bool(value)
+				elif enum_items is not None:
+					value = enum_items[value] if isinstance(value, int) else value
+				elif hasattr(value, 'to_list'):
+					value = tuple(value.to_list())
+				elif hasattr(value, '__len__') and not isinstance(value, str):
+					value = tuple(value)
+				setattr(settings, new_name, value)
+				count += 1
+		except (TypeError, ValueError, KeyError, IndexError, AttributeError) as e:
+			print(f"Mesh Kit migration: could not convert scene setting '{old_name}' ({e})")
+		del settings[old_name]
 	return count
 
 def migrate_datablock_names():
@@ -295,7 +343,23 @@ def migrate_datablock_names():
 		collection = getattr(bpy.data, collection_name, None)
 		if collection is None or old_name not in collection or new_name in collection:
 			continue
+		if collection[old_name].library is not None:
+			continue
 		collection[old_name].name = new_name
+		count += 1
+	return count
+
+def remove_stale_datablocks():
+	"""Remove temporary datablocks that were renamed and are recreated when needed."""
+	count = 0
+	for collection_name, name in STALE_DATABLOCKS:
+		collection = getattr(bpy.data, collection_name, None)
+		if collection is None or name not in collection:
+			continue
+		item = collection[name]
+		if item.library is not None:
+			continue
+		collection.remove(item)
 		count += 1
 	return count
 
@@ -303,6 +367,9 @@ def migrate_mesh_properties():
 	"""Rename custom mesh properties that use the old naming conventions."""
 	count = 0
 	for mesh in bpy.data.meshes:
+		# Linked (library) meshes can't be written to
+		if mesh.library is not None:
+			continue
 		for old_name, new_name in RENAMED_MESH_PROPERTIES.items():
 			if old_name in mesh.keys():
 				if new_name not in mesh.keys():
@@ -317,6 +384,7 @@ def migrate_file():
 	for scene in bpy.data.scenes:
 		total += migrate_scene_settings(scene)
 	total += migrate_datablock_names()
+	total += remove_stale_datablocks()
 	total += migrate_mesh_properties()
 	if total > 0:
 		print(f"Mesh Kit: migrated {total} items from the previous naming conventions")

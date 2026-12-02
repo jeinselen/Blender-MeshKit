@@ -556,12 +556,14 @@ def _source_texture_node(material):
 
 
 def _material_is_shared(material, target_object):
-	for obj in bpy.data.objects:
-		if obj == target_object or obj.type != "MESH" or obj.data is None:
-			continue
-		if any(slot == material for slot in obj.data.materials):
-			return True
-	return False
+	# Any other user (objects with object-linked slots, other meshes, node groups) would also see the new image
+	mesh = target_object.data
+	user_map = bpy.data.user_map(subset={material, mesh})
+	if user_map.get(material, set()) - {target_object, mesh}:
+		return True
+	# Linked duplicates keep the old mesh after the update, so materials on that mesh stay in use there
+	mesh_objects = {user for user in user_map.get(mesh, set()) if isinstance(user, bpy.types.Object)}
+	return material in mesh.materials[:] and bool(mesh_objects - {target_object})
 
 
 def _stored_path(filepath):
@@ -623,54 +625,61 @@ def _managed_objects(objects):
 def _replace_managed_object(obj, filepath, settings):
 	if obj is None or obj.type != "MESH":
 		raise ValueError("Managed object is missing or is no longer a mesh")
+	# Object slots resolve both object-linked and mesh-linked materials
 	material = None
-	texture_node = None
-	for candidate in obj.data.materials:
-		candidate_node = _source_texture_node(candidate)
-		if candidate_node is not None:
-			material = candidate
-			texture_node = candidate_node
+	source_slot = 0
+	for index, slot in enumerate(obj.material_slots):
+		if _source_texture_node(slot.material) is not None:
+			material = slot.material
+			source_slot = index
 			break
-	if material is None or texture_node is None:
+	if material is None:
 		raise ValueError(f"{obj.name}: managed source texture node is missing")
 	
 	image, new_mesh, island_count = _load_and_build(filepath, settings, obj.data.name)
 	old_mesh = obj.data
-	old_image = texture_node.image
+	old_image = _source_texture_node(material).image
 	new_material = material
-	texture_replaced = False
+	texture_node = None
+	mesh_assigned = False
+	relinked_slots = []
 	
 	try:
 		if _material_is_shared(material, obj):
 			new_material = material.copy()
 			new_material.name = material.name
-			texture_node = _source_texture_node(new_material)
-			if texture_node is None:
-				raise ValueError(f"{obj.name}: copied material lost its source texture node")
+		texture_node = _source_texture_node(new_material)
+		if texture_node is None:
+			raise ValueError(f"{obj.name}: copied material lost its source texture node")
 
 		for slot_material in old_mesh.materials:
 			new_mesh.materials.append(new_material if slot_material == material else slot_material)
 		if not new_mesh.materials:
 			new_mesh.materials.append(new_material)
-		source_slot = next(
-			(index for index, slot_material in enumerate(new_mesh.materials) if slot_material == new_material),
-			0,
-		)
 		for polygon in new_mesh.polygons:
 			polygon.material_index = source_slot
 		
 		texture_node.image = image
-		texture_replaced = True
 		obj.data = new_mesh
+		mesh_assigned = True
+		if new_material != material:
+			for index, slot in enumerate(obj.material_slots):
+				if slot.link == "OBJECT" and slot.material == material:
+					slot.material = new_material
+					relinked_slots.append(index)
 		_set_source_path(obj, filepath)
 	except Exception:
-		if texture_replaced and new_material == material:
+		# Restore the object first, then remove everything this update created (even if still referenced) so no orphan data is left behind
+		for index in relinked_slots:
+			obj.material_slots[index].material = material
+		if mesh_assigned:
+			obj.data = old_mesh
+		if new_material != material:
+			bpy.data.materials.remove(new_material)
+		elif texture_node is not None and texture_node.image == image:
 			texture_node.image = old_image
 		bpy.data.meshes.remove(new_mesh)
-		if image.users == 0:
-			bpy.data.images.remove(image)
-		if new_material != material and new_material.users == 0:
-			bpy.data.materials.remove(new_material)
+		bpy.data.images.remove(image)
 		raise
 	
 	if old_mesh.users == 0:

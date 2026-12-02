@@ -63,6 +63,35 @@ Collection of mesh and UV creation and editing tools for Blender 5.2+
 
 
 
+## Changelog:
+
+### 0.4.x — Naming convention pass
+
+Operators now follow `meshkit.<feature>_<action>`. Operator and panel renames can't be migrated automatically, so user keymaps, Quick Favorites, scripts, and panel collapse state that reference the old names need to be updated. Scene settings from earlier 0.4.x files are migrated, but the `uv_planar_category`, `mesh_segment_category`, and `mesh_clipboard_category` preferences reset to their defaults.
+
+| Old operator | New operator |
+| --- | --- |
+| `meshkit.create_point_grid` | `meshkit.point_array_grid` |
+| `meshkit.create_point_golden` | `meshkit.point_array_golden` |
+| `meshkit.create_point_pack` | `meshkit.point_array_pack` |
+| `meshkit.create_point_rectangle` | `meshkit.point_array_rectangle` |
+| `meshkit.create_point_triangle` | `meshkit.point_array_triangle` |
+| `meshkit.create_point_trihex` | `meshkit.point_array_trihex` |
+| `meshkit.create_point_hexagon` | `meshkit.point_array_hexagon` |
+| `meshkit.create_point_walk` | `meshkit.point_array_walk` |
+| `meshkit.create_point_qr` | `meshkit.point_array_qr` |
+| `meshkit.attribute_add` | `meshkit.edit_attribute_add` |
+| `meshkit.attribute_apply_constant` | `meshkit.edit_attribute_apply_constant` |
+| `meshkit.attribute_apply_gradient` | `meshkit.edit_attribute_apply_gradient` |
+| `meshkit.convert_legacy_curve_to_curves` | `meshkit.edit_attribute_convert_legacy_curve` |
+| `meshkit.copy` | `meshkit.mesh_clipboard_copy` |
+| `meshkit.paste` | `meshkit.mesh_clipboard_paste` |
+| `meshkit.uv_planar_projection` | `meshkit.uv_planar_project` |
+| `meshkit.uv_load_selection` | `meshkit.uv_planar_load_selection` |
+| `meshkit.segment_mesh` | `meshkit.mesh_segment` |
+
+
+
 ## Installation via Extensions Platform:
 
 - Go to Blender Preferences > Get Extensions > Repositories > **＋** > Add Remote Repository

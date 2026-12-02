@@ -51,8 +51,8 @@ def estimate_qr(text, error):
 ###########################################################################
 # Main classes
 
-class MESHKIT_OT_create_point_grid(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_grid"
+class MESHKIT_OT_point_array_grid(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_grid"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a grid of points using the selected options, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -162,8 +162,8 @@ class MESHKIT_OT_create_point_grid(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_golden(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_golden"
+class MESHKIT_OT_point_array_golden(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_golden"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a flat array of points using the golden angle, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -242,8 +242,8 @@ class MESHKIT_OT_create_point_golden(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_pack(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_pack"
+class MESHKIT_OT_point_array_pack(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_pack"
 	bl_label = "Replace Mesh"
 	bl_description = "Create points using the selected options, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -411,8 +411,8 @@ class MESHKIT_OT_create_point_pack(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_rectangle(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_rectangle"
+class MESHKIT_OT_point_array_rectangle(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_rectangle"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a rectangular array of subdividing square points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -513,8 +513,8 @@ class MESHKIT_OT_create_point_rectangle(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_triangle(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_triangle"
+class MESHKIT_OT_point_array_triangle(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_triangle"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a triangular array of subdividing triangular points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -635,8 +635,8 @@ class MESHKIT_OT_create_point_triangle(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_trihex(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_trihex"
+class MESHKIT_OT_point_array_trihex(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_trihex"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a hexagonal array of subdividing triangular points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -767,8 +767,8 @@ class MESHKIT_OT_create_point_trihex(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_hexagon(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_hexagon"
+class MESHKIT_OT_point_array_hexagon(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_hexagon"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a hexagonal array of subdividing hexagonal points, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -895,8 +895,8 @@ class MESHKIT_OT_create_point_hexagon(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_walk(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_walk"
+class MESHKIT_OT_point_array_walk(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_walk"
 	bl_label = "Replace Mesh"
 	bl_description = "Create a random walk string of points using poisson disc sampling, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -1073,8 +1073,8 @@ class MESHKIT_OT_create_point_walk(bpy.types.Operator):
 
 
 
-class MESHKIT_OT_create_point_qr(bpy.types.Operator):
-	bl_idname = "meshkit.create_point_qr"
+class MESHKIT_OT_point_array_qr(bpy.types.Operator):
+	bl_idname = "meshkit.point_array_qr"
 	bl_label = "Replace Mesh"
 	bl_description = "Encode a string as a QR code, generating a point per dark module with edges between adjacent modules, deleting and replacing the currently selected mesh"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -1375,7 +1375,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_grid.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_grid.bl_idname, text=ui_button)
 			
 			# Golden Angle UI
 			elif settings.point_array_type == "GOLDEN":
@@ -1401,7 +1401,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 					
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_golden.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_golden.bl_idname, text=ui_button)
 			
 			# Poisson Disc UI
 			elif settings.point_array_type == "PACK":
@@ -1449,7 +1449,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 				
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_pack.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_pack.bl_idname, text=ui_button)
 
 
 
@@ -1474,7 +1474,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_rectangle.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_rectangle.bl_idname, text=ui_button)
 
 			# Triangular Array UI
 			elif settings.point_array_type == "TRI":
@@ -1496,7 +1496,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_triangle.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_triangle.bl_idname, text=ui_button)
 
 			# Tri-Hex Array UI
 			elif settings.point_array_type == "TRIHEX":
@@ -1518,7 +1518,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_trihex.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_trihex.bl_idname, text=ui_button)
 
 			# Hexagonal Array UI
 			elif settings.point_array_type == "HEX":
@@ -1542,7 +1542,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_hexagon.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_hexagon.bl_idname, text=ui_button)
 
 			# Random Walk UI
 			elif settings.point_array_type == "WALK":
@@ -1588,7 +1588,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_walk.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_walk.bl_idname, text=ui_button)
 
 			# QR Code UI
 			elif settings.point_array_type == "QR":
@@ -1617,7 +1617,7 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 
 				# Display create button
 				if ui_button:
-					layout.operator(MESHKIT_OT_create_point_qr.bl_idname, text=ui_button)
+					layout.operator(MESHKIT_OT_point_array_qr.bl_idname, text=ui_button)
 
 			# Display data message
 			if ui_message:
@@ -1638,15 +1638,15 @@ class MESHKIT_PT_point_array(bpy.types.Panel):
 # Registration
 
 classes = (
-	MESHKIT_OT_create_point_grid,
-	MESHKIT_OT_create_point_golden,
-	MESHKIT_OT_create_point_pack,
-	MESHKIT_OT_create_point_rectangle,
-	MESHKIT_OT_create_point_triangle,
-	MESHKIT_OT_create_point_trihex,
-	MESHKIT_OT_create_point_hexagon,
-	MESHKIT_OT_create_point_walk,
-	MESHKIT_OT_create_point_qr,
+	MESHKIT_OT_point_array_grid,
+	MESHKIT_OT_point_array_golden,
+	MESHKIT_OT_point_array_pack,
+	MESHKIT_OT_point_array_rectangle,
+	MESHKIT_OT_point_array_triangle,
+	MESHKIT_OT_point_array_trihex,
+	MESHKIT_OT_point_array_hexagon,
+	MESHKIT_OT_point_array_walk,
+	MESHKIT_OT_point_array_qr,
 )
 
 # Registered from the tab category set in the extension preferences

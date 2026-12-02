@@ -1,9 +1,11 @@
 import bpy
 import mathutils
+import numpy as np
 #import bmesh # Only used to get active vertex, the rest of the operations act on the mesh data directly
 
 from . import utility_panel
 from .utility_mode import restore_mode
+from .utility_shape_keys import read_coordinates, write_coordinates
 
 ###########################################################################
 # Main class
@@ -32,47 +34,37 @@ class MESHKIT_OT_radial_offset(bpy.types.Operator):
 		# Begin code modified from Scriblab and Photox source on BlenderArtist https://blenderartists.org/t/move-selected-vertices-with-python-script/1303114
 		mode = context.active_object.mode
 		bpy.ops.object.mode_set(mode='OBJECT')
-		selectedVerts = [v for v in context.active_object.data.vertices if v.select]
-		if not selectedVerts:
+		obj = context.active_object
+		selected = np.zeros(len(obj.data.vertices), dtype=np.bool_)
+		obj.data.vertices.foreach_get("select", selected)
+		if not selected.any():
 			bpy.ops.object.mode_set(mode=mode)
 			return {'CANCELLED'}
 		
-		# Get specified offset starting point position
+		# Vertex coordinates (the active shape key when the mesh has shape keys, otherwise edits are reverted from the Basis key)
+		coords = read_coordinates(obj)
+		
+		# Get specified offset starting point position (in the object's local space)
 		if settings.radial_offset_position == 'BOUNDING':
-			minCo = selectedVerts[0].co.copy()
-			maxCo = selectedVerts[0].co.copy()
-			for vert in selectedVerts:
-				minCo[0] = min(minCo[0], vert.co[0])
-				minCo[1] = min(minCo[1], vert.co[1])
-				minCo[2] = min(minCo[2], vert.co[2])
-				maxCo[0] = max(maxCo[0], vert.co[0])
-				maxCo[1] = max(maxCo[1], vert.co[1])
-				maxCo[2] = max(maxCo[2], vert.co[2])
+			minCo = coords[selected].min(axis=0)
+			maxCo = coords[selected].max(axis=0)
 			point = ((maxCo - minCo) * 0.5) + minCo
-#		elif settings.radial_offset_position == 'ACTIVE':
-#			bpy.ops.object.mode_set(mode='EDIT')
-#			temp = bmesh.from_edit_mesh(context.active_object.data)
-#			point = temp.select_history.active.co
-#			bpy.ops.object.mode_set(mode='OBJECT')
 		elif settings.radial_offset_position == 'CUSTOM':
-			point = settings.radial_offset_position_custom
+			point = np.array(settings.radial_offset_position_custom, dtype=np.float32)
 		elif settings.radial_offset_position == 'CURSOR':
-			point = context.scene.cursor.location
+			# The cursor is in world space, vertices are in local space
+			point = np.array(obj.matrix_world.inverted() @ context.scene.cursor.location, dtype=np.float32)
 		else: # OBJECT
-			point = mathutils.Vector((0.0, 0.0, 0.0))
+			point = np.zeros(3, dtype=np.float32)
 		
 		# Process vertices
-		for vert in selectedVerts:
-			new_location = vert.co
-			radial_vector = ((vert.co - point) * channels).normalized()
-			
-			if offset[0] != 0.0:
-				new_location[0] = new_location[0] + (radial_vector[0] * offset[0])
-			if offset[1] != 0.0:
-				new_location[1] = new_location[1] + (radial_vector[1] * offset[1])
-			if offset[2] != 0.0:
-				new_location[2] = new_location[2] + (radial_vector[2] * offset[2])
-			vert.co = new_location
+		channel_mask = np.array(channels, dtype=np.float32)
+		offset_array = np.array(offset, dtype=np.float32)
+		radial = (coords[selected] - point) * channel_mask
+		length = np.linalg.norm(radial, axis=1, keepdims=True)
+		radial = np.divide(radial, length, out=np.zeros_like(radial), where=length > 0.0)
+		coords[selected] += radial * offset_array
+		write_coordinates(obj, coords)
 		
 		# Reset object mode to original
 		bpy.ops.object.mode_set(mode=mode)

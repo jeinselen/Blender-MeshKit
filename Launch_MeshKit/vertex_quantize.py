@@ -1,7 +1,47 @@
 import bpy
+import numpy as np
 
 from . import utility_panel
 from .utility_mode import restore_mode
+from .utility_shape_keys import read_coordinates, write_coordinates
+
+###########################################################################
+# Helper functions
+
+def get_uv_selection(context, mesh):
+	# Returns one boolean per mesh loop describing whether that UV point is selected in the UV editor
+	# The mesh must be in Object Mode so Edit Mode selection changes have been written back to the mesh
+	loop_count = len(mesh.loops)
+	selected = np.zeros(loop_count, dtype=np.bool_)
+	if loop_count == 0:
+		return selected
+	
+	# Faces hidden in the 3D viewport are never available in the UV editor
+	poly_hide = np.zeros(len(mesh.polygons), dtype=np.bool_)
+	mesh.polygons.foreach_get("hide", poly_hide)
+	loop_totals = np.zeros(len(mesh.polygons), dtype=np.int32)
+	mesh.polygons.foreach_get("loop_total", loop_totals)
+	loop_visible = np.repeat(~poly_hide, loop_totals)
+	
+	if context.tool_settings.use_uv_select_sync:
+		# With sync selection the UV editor mirrors the mesh selection
+		vert_select = np.zeros(len(mesh.vertices), dtype=np.bool_)
+		mesh.vertices.foreach_get("select", vert_select)
+		loop_verts = np.zeros(loop_count, dtype=np.int32)
+		mesh.loops.foreach_get("vertex_index", loop_verts)
+		selected = vert_select[loop_verts]
+	else:
+		# Without sync selection only selected faces are shown, and each has its own UV point selection
+		# A missing attribute means that nothing is selected
+		attribute = mesh.attributes.get(".uv_select_vert")
+		if attribute is None or attribute.domain != 'CORNER' or len(attribute.data) != loop_count:
+			return selected
+		attribute.data.foreach_get("value", selected)
+		poly_select = np.zeros(len(mesh.polygons), dtype=np.bool_)
+		mesh.polygons.foreach_get("select", poly_select)
+		selected = selected & np.repeat(poly_select, loop_totals)
+	
+	return selected & loop_visible
 
 ###########################################################################
 # Main class
@@ -39,18 +79,16 @@ class MESHKIT_OT_vertex_quantize(bpy.types.Operator):
 		bpy.ops.object.mode_set(mode='OBJECT')
 		
 		# Get selected vertices
-		selectedVerts = [v for v in context.active_object.data.vertices if v.select]
+		obj = context.active_object
+		selected = np.zeros(len(obj.data.vertices), dtype=np.bool_)
+		obj.data.vertices.foreach_get("select", selected)
 		
-		# Process vertices
-		for vert in selectedVerts:
-			new_location = vert.co
-			if quantX > 0.0:
-				new_location[0] = round(new_location[0] / quantX) * quantX
-			if quantY > 0.0:
-				new_location[1] = round(new_location[1] / quantY) * quantY
-			if quantZ > 0.0:
-				new_location[2] = round(new_location[2] / quantZ) * quantZ
-			vert.co = new_location
+		# Process vertices (written to the active shape key when the mesh has shape keys, otherwise edits are reverted from the Basis key)
+		coords = read_coordinates(obj)
+		for axis, quant in enumerate((quantX, quantY, quantZ)):
+			if quant > 0.0:
+				coords[selected, axis] = np.round(coords[selected, axis] / quant) * quant
+		write_coordinates(obj, coords)
 		
 		# Reset mode to original
 		bpy.ops.object.mode_set(mode=mode)
@@ -100,6 +138,9 @@ class MESHKIT_OT_uv_quantize(bpy.types.Operator):
 		obj = context.active_object.data
 		uv_layer = obj.uv_layers.active.data
 		
+		# Read the UV selection state (MeshUVLoop.select no longer exists)
+		uv_select = get_uv_selection(context, obj)
+		
 		# Iterate over every polygon
 		for poly in obj.polygons:
 			
@@ -107,7 +148,7 @@ class MESHKIT_OT_uv_quantize(bpy.types.Operator):
 			for loop_index in poly.loop_indices:
 				
 				# If selected
-				if uv_layer[loop_index].select:
+				if uv_select[loop_index]:
 					uv = uv_layer[loop_index].uv
 					# If the quantization is defined in divisions
 					if settings.uv_quantize_type == 'DIV':
@@ -145,9 +186,8 @@ class MESHKIT_PT_vertex_quantize(bpy.types.Panel):
 
 	@classmethod
 	def poll(cls, context):
-		if context.area.ui_type == 'VIEW_3D' and context.active_object and context.active_object.type == 'MESH':
-			return True
-		return False
+		obj = context.active_object
+		return obj is not None and obj.type == 'MESH'
 	
 	def draw(self, context):
 		try:
@@ -182,9 +222,8 @@ class MESHKIT_PT_uv_quantize(bpy.types.Panel):
 
 	@classmethod
 	def poll(cls, context):
-		if context.area.ui_type == 'UV' and context.active_object and context.active_object.type == 'MESH' and context.object.data.uv_layers:
-			return True
-		return False
+		obj = context.active_object
+		return context.area.ui_type == 'UV' and obj is not None and obj.type == 'MESH' and bool(obj.data.uv_layers)
 			
 	def draw(self, context):
 		try:
